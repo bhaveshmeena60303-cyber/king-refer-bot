@@ -595,7 +595,6 @@ async def poll_bot():
 async def main():
     app = web.Application()
     app.router.add_get("/", lambda r: web.Response(text="Bot Running"))
-    app.router.add_route("HEAD", "/", lambda r: web.Response(text="OK"))
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.environ.get("PORT", 8080))).start()
