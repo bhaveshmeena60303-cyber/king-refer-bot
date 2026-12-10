@@ -1,12 +1,14 @@
-import os, json, random, string, asyncio
+import os, json, time, random, string, asyncio
 from datetime import datetime, timezone, timedelta
 from aiohttp import web, ClientSession
 
 MASTER_BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_MASTER_BOT_TOKEN").strip()
 MASTER_ADMIN_ID = int(os.environ.get("ADMIN_ID", "8853022207"))
+PING_URL = os.environ.get("PING_URL", os.environ.get("RENDER_EXTERNAL_URL", "")).strip()
 
 IST = timezone(timedelta(hours=5, minutes=30))
 DB_FILE = "factory_bots_db.json"
+START_TIME = time.time()
 
 DEFAULT_BOT_CFG = {
     "banner_img": "https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=1200&auto=format&fit=crop",
@@ -60,6 +62,12 @@ def save_db():
     except Exception as e:
         print("DBSaveErr:", e)
 
+def format_uptime():
+    sec = int(time.time() - START_TIME)
+    hrs, rem = divmod(sec, 3600)
+    mins, s = divmod(rem, 60)
+    return f"{hrs}h {mins}m {s}s"
+
 async def tg_api(token, method, payload):
     url = f"https://api.telegram.org/bot{token}/{method}"
     try:
@@ -89,7 +97,29 @@ async def delete_msg(token, cid, mid):
         await tg_api(token, "deleteMessage", {"chat_id": cid, "message_id": int(mid)})
 
 # ==============================================================================
-# SHARED UI & GATE FUNCTIONS (Master aur Clones dono ke liye)
+# AUTO SELF-PING KEEP-ALIVE WORKER (Like king-autoforward-bot)
+# ==============================================================================
+async def keep_alive_pinger():
+    await asyncio.sleep(15)
+    port = os.environ.get("PORT", "8080")
+    local_url = f"http://127.0.0.1:{port}/ping"
+    while True:
+        try:
+            async with ClientSession() as cs:
+                # 1. Local server health check
+                async with cs.get(local_url, timeout=15) as r:
+                    await r.text()
+                # 2. External Render URL ping (keeps free instance awake)
+                if PING_URL:
+                    target = PING_URL.rstrip("/") + "/ping"
+                    async with cs.get(target, timeout=20) as r2:
+                        print(f"[PING] {target} -> {r2.status}")
+        except Exception as e:
+            print("[PING ERR]:", e)
+        await asyncio.sleep(240)  # Har 4 minute me auto-ping
+
+# ==============================================================================
+# SHARED UI & GATE FUNCTIONS
 # ==============================================================================
 async def get_unjoined_from(token, uid, ch_list):
     unjoined = []
@@ -171,7 +201,7 @@ def channel_mgr_ui(cfg, mode):
     return f"<b>{title}</b>\n━━━━━━━━━━━━━━━━━━━━\n\n{body}", {"inline_keyboard": rows}
 
 # ==============================================================================
-# PART 1: CLIENT CLONE BOT ENGINE (Client ko /start par hi Admin Panel milega!)
+# PART 1: CLIENT CLONE BOT ENGINE
 # ==============================================================================
 def get_c_user(clone_id, uid, name="User"):
     c = DB["clones"][clone_id]
@@ -267,7 +297,19 @@ async def run_clone_worker(clone_id):
                         continue
                     text = msg["text"]
 
-                    # Admin Inputs
+                    if text == "/ping":
+                        t0 = time.time()
+                        m = await send_msg(token, cid, "🏓 <b>Pinging...</b>")
+                        ms = int((time.time() - t0) * 1000)
+                        if m.get("ok"):
+                            await tg_api(token, "editMessageText", {
+                                "chat_id": cid,
+                                "message_id": m["result"]["message_id"],
+                                "text": f"🏓 <b>PONG!</b>\n⚡ <b>Speed:</b> <code>{ms}ms</code>\n⏱ <b>Uptime:</b> <code>{format_uptime()}</code>",
+                                "parse_mode": "HTML"
+                            })
+                        continue
+
                     if uid in admins:
                         if text == "/admin":
                             u["step"] = None
@@ -348,7 +390,6 @@ async def run_clone_worker(clone_id):
                             await send_msg(token, cid, f"📢 <b>Broadcast Sent to {sent} Users!</b>\n\n{t}", k)
                             continue
 
-                    # Agar Client khud /start dabaye to usko seedhe Admin Setting panel mil jayega!
                     if text.startswith("/start"):
                         u["step"] = None
                         parts = text.split(" ", 1)
@@ -533,7 +574,7 @@ def start_clone_task(clone_id):
     RUNNING_TASKS[clone_id] = asyncio.create_task(run_clone_worker(clone_id))
 
 # ==============================================================================
-# PART 2: MASTER BOT (Normal Users ke liye Refer Bot + Secret Code Word se Bot Builder)
+# PART 2: MASTER BOT
 # ==============================================================================
 def get_m_user(uid, name="User"):
     suid = str(uid)
@@ -675,7 +716,24 @@ async def poll_master():
                         continue
                     text = msg["text"].strip()
 
-                    # 1. Secret Code Word Check (Koi bhi user jo aapka bheja hua code word dalega)
+                    if text == "/ping":
+                        t0 = time.time()
+                        m = await send_msg(MASTER_BOT_TOKEN, cid, "🏓 <b>Pinging Server...</b>")
+                        ms = int((time.time() - t0) * 1000)
+                        if m.get("ok"):
+                            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {
+                                "chat_id": cid,
+                                "message_id": m["result"]["message_id"],
+                                "text": (
+                                    f"🏓 <b>PONG! • FACTORY ONLINE</b>\n"
+                                    f"⚡ <b>Ping:</b> <code>{ms}ms</code>\n"
+                                    f"⏱ <b>Uptime:</b> <code>{format_uptime()}</code>\n"
+                                    f"🤖 <b>Active Clones:</b> <code>{len(RUNNING_TASKS)}</code>"
+                                ),
+                                "parse_mode": "HTML"
+                            })
+                        continue
+
                     if text in DB["keys"]:
                         DB["keys"].remove(text)
                         b["unlocked"] = True
@@ -685,7 +743,6 @@ async def poll_master():
                         await send_msg(MASTER_BOT_TOKEN, cid, t, k)
                         continue
 
-                    # 2. Builder Input Steps (Token / Admin ID)
                     if b.get("unlocked"):
                         if b.get("step") == "bld_token":
                             b["step"] = None
@@ -713,7 +770,6 @@ async def poll_master():
                             await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Admin ID Set: <code>{text}</code></b>\n\n{t}", k)
                             continue
 
-                    # 3. Master Admin Commands (/admin, /genkey)
                     if uid == MASTER_ADMIN_ID:
                         if text == "/genkey":
                             new_k = generate_secret_key()
@@ -817,7 +873,6 @@ async def poll_master():
                             await send_msg(MASTER_BOT_TOKEN, cid, f"📢 <b>Global Broadcast Sent to {total_sent} Users across all {len(DB['clones'])} Client Bots!</b>")
                             continue
 
-                    # 4. Normal User Flow on Master Bot
                     if text.startswith("/start"):
                         u["step"] = None
                         parts = text.split(" ", 1)
@@ -903,7 +958,6 @@ async def poll_master():
                         await master_gate_or_menu(cid, uid, name)
                         continue
 
-                    # Builder Callbacks (Unlocked via Secret Code Word)
                     if b.get("unlocked"):
                         if data == "bld_set_token":
                             b["step"] = "bld_token"
@@ -955,7 +1009,6 @@ async def poll_master():
                             await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": done_txt, "parse_mode": "HTML", "reply_markup": {"inline_keyboard": [[{"text": f"🚀 OPEN @{uname} ADMIN PANEL", "url": f"https://t.me/{uname}", "style": "success"}]]}})
                             continue
 
-                    # Master Admin Callbacks
                     if uid != MASTER_ADMIN_ID:
                         continue
 
@@ -1061,9 +1114,11 @@ async def poll_master():
 async def main():
     app = web.Application()
     app.router.add_get("/", lambda r: web.Response(text=f"Bot Factory Active ({len(DB['clones'])} clones)"))
+    app.router.add_get("/ping", lambda r: web.json_response({"status": "alive", "clones": len(RUNNING_TASKS), "uptime": format_uptime()}))
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.environ.get("PORT", 8080))).start()
+    asyncio.create_task(keep_alive_pinger())
     await poll_master()
 
 if __name__ == "__main__":
