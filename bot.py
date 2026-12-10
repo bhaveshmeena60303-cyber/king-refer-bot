@@ -96,8 +96,19 @@ async def delete_msg(token, cid, mid):
     if mid:
         await tg_api(token, "deleteMessage", {"chat_id": cid, "message_id": int(mid)})
 
+# Helper: Extract Forwarded Channel Info (Supports both old & new Telegram Bot API formats)
+def extract_forwarded_channel(msg):
+    f_origin = msg.get("forward_origin")
+    if f_origin and f_origin.get("type") == "channel":
+        chat = f_origin.get("chat", {})
+        return chat.get("id"), chat.get("title", "Channel"), chat.get("username", "")
+    f_chat = msg.get("forward_from_chat")
+    if f_chat and f_chat.get("type") == "channel":
+        return f_chat.get("id"), f_chat.get("title", "Channel"), f_chat.get("username", "")
+    return None, None, None
+
 # ==============================================================================
-# AUTO SELF-PING KEEP-ALIVE WORKER (Like king-autoforward-bot)
+# AUTO SELF-PING KEEP-ALIVE WORKER
 # ==============================================================================
 async def keep_alive_pinger():
     await asyncio.sleep(15)
@@ -106,17 +117,15 @@ async def keep_alive_pinger():
     while True:
         try:
             async with ClientSession() as cs:
-                # 1. Local server health check
                 async with cs.get(local_url, timeout=15) as r:
                     await r.text()
-                # 2. External Render URL ping (keeps free instance awake)
                 if PING_URL:
                     target = PING_URL.rstrip("/") + "/ping"
                     async with cs.get(target, timeout=20) as r2:
                         print(f"[PING] {target} -> {r2.status}")
         except Exception as e:
             print("[PING ERR]:", e)
-        await asyncio.sleep(240)  # Har 4 minute me auto-ping
+        await asyncio.sleep(240)
 
 # ==============================================================================
 # SHARED UI & GATE FUNCTIONS
@@ -210,6 +219,7 @@ def get_c_user(clone_id, uid, name="User"):
         c["users"][suid] = {
             "name": name, "bal": 0.0, "refs": 0, "ref_by": "", "ref_paid": False,
             "last_bonus": "", "payout_upi": "", "step": None,
+            "pending_ch": None,
             "gate_photo_id": None, "gate_note_id": None
         }
         save_db()
@@ -285,6 +295,29 @@ async def run_clone_worker(clone_id):
                     u = get_c_user(clone_id, uid, name)
                     step = u.get("step")
 
+                    # Forward-to-Add Channel Handler (Step 1: Receive Forwarded Post)
+                    if uid in admins and step in ("adm_add_active", "adm_add_down"):
+                        f_id, f_title, f_uname = extract_forwarded_channel(msg)
+                        if f_id:
+                            mode = "active" if step == "adm_add_active" else "down"
+                            if f_uname:
+                                key = "active_channels" if mode == "active" else "down_channels"
+                                cfg.setdefault(key, []).append({"name": f_title, "id": int(f_id), "link": f"https://t.me/{f_uname}"})
+                                u["step"] = None
+                                save_db()
+                                t, k = channel_mgr_ui(cfg, mode)
+                                await send_msg(token, cid, f"✅ <b>Public Channel Auto-Added!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
+                            else:
+                                u["pending_ch"] = {"mode": mode, "id": int(f_id), "name": f_title}
+                                u["step"] = "adm_wait_ch_link"
+                                save_db()
+                                await send_msg(
+                                    token, cid,
+                                    f"✅ <b>Channel Detected:</b> {f_title}\n🆔 <b>ID:</b> <code>{f_id}</code>\n\n"
+                                    f"🔗 <b>Ab is channel ka Invite Link bhejein</b> (e.g. <code>https://t.me/+xxxx</code>):"
+                                )
+                            continue
+
                     if "photo" in msg and uid in admins and step == "adm_photo":
                         cfg["banner_img"] = msg["photo"][-1]["file_id"]
                         u["step"] = None
@@ -316,6 +349,20 @@ async def run_clone_worker(clone_id):
                             save_db()
                             t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
                             await send_msg(token, cid, t, k)
+                            continue
+                        if step == "adm_wait_ch_link":
+                            pch = u.get("pending_ch")
+                            if pch and text.strip().startswith("http"):
+                                mode = pch["mode"]
+                                key = "active_channels" if mode == "active" else "down_channels"
+                                cfg.setdefault(key, []).append({"name": pch["name"], "id": pch["id"], "link": text.strip()})
+                                u["pending_ch"] = None
+                                u["step"] = None
+                                save_db()
+                                t, k = channel_mgr_ui(cfg, mode)
+                                await send_msg(token, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
+                            else:
+                                await send_msg(token, cid, "⚠️ <b>Valid Invite Link bhejein</b> (jo <code>https://t.me/...</code> se shuru ho):")
                             continue
                         if step == "adm_btext":
                             cfg["banner_text"] = text
@@ -365,7 +412,7 @@ async def run_clone_worker(clone_id):
                                     await send_msg(token, cid, f"❌ <b>Error:</b> <code>{e}</code>")
                                     continue
                             else:
-                                await send_msg(token, cid, "⚠️ Format:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
+                                await send_msg(token, cid, "⚠️ Channel ka koi <b>post forward</b> karein ya manual format bhejein:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
                                 continue
                             t, k = channel_mgr_ui(cfg, mode)
                             await send_msg(token, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
@@ -538,11 +585,11 @@ async def run_clone_worker(clone_id):
                     elif data == "adm_add_active":
                         u["step"] = "adm_add_active"
                         save_db()
-                        await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>FORMAT:</b>\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>", "parse_mode": "HTML"})
+                        await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>ADD ACTIVE CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
                     elif data == "adm_add_down":
                         u["step"] = "adm_add_down"
                         save_db()
-                        await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>FORMAT:</b>\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>", "parse_mode": "HTML"})
+                        await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>ADD DOWN CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
                     elif data.startswith("adm_mv_"):
                         _, _, mode, idx_s = data.split("_")
                         idx = int(idx_s)
@@ -582,6 +629,7 @@ def get_m_user(uid, name="User"):
         DB["master_users"][suid] = {
             "name": name, "bal": 0.0, "refs": 0, "ref_by": "", "ref_paid": False,
             "last_bonus": "", "payout_upi": "", "step": None,
+            "pending_ch": None,
             "gate_photo_id": None, "gate_note_id": None
         }
         save_db()
@@ -704,6 +752,29 @@ async def poll_master():
                     cfg = DB["master_cfg"]
                     step = u.get("step")
 
+                    # Master Forward-to-Add Channel Handler
+                    if uid == MASTER_ADMIN_ID and step in ("adm_add_active", "adm_add_down"):
+                        f_id, f_title, f_uname = extract_forwarded_channel(msg)
+                        if f_id:
+                            mode = "active" if step == "adm_add_active" else "down"
+                            if f_uname:
+                                key = "active_channels" if mode == "active" else "down_channels"
+                                cfg.setdefault(key, []).append({"name": f_title, "id": int(f_id), "link": f"https://t.me/{f_uname}"})
+                                u["step"] = None
+                                save_db()
+                                t, k = channel_mgr_ui(cfg, mode)
+                                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Public Channel Auto-Added!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
+                            else:
+                                u["pending_ch"] = {"mode": mode, "id": int(f_id), "name": f_title}
+                                u["step"] = "adm_wait_ch_link"
+                                save_db()
+                                await send_msg(
+                                    MASTER_BOT_TOKEN, cid,
+                                    f"✅ <b>Channel Detected:</b> {f_title}\n🆔 <b>ID:</b> <code>{f_id}</code>\n\n"
+                                    f"🔗 <b>Ab is channel ka Invite Link bhejein</b> (e.g. <code>https://t.me/+xxxx</code>):"
+                                )
+                            continue
+
                     if "photo" in msg and uid == MASTER_ADMIN_ID and step == "adm_photo":
                         cfg["banner_img"] = msg["photo"][-1]["file_id"]
                         u["step"] = None
@@ -787,6 +858,20 @@ async def poll_master():
                             t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
                             await send_msg(MASTER_BOT_TOKEN, cid, t, k)
                             continue
+                        if step == "adm_wait_ch_link":
+                            pch = u.get("pending_ch")
+                            if pch and text.startswith("http"):
+                                mode = pch["mode"]
+                                key = "active_channels" if mode == "active" else "down_channels"
+                                cfg.setdefault(key, []).append({"name": pch["name"], "id": pch["id"], "link": text})
+                                u["pending_ch"] = None
+                                u["step"] = None
+                                save_db()
+                                t, k = channel_mgr_ui(cfg, mode)
+                                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
+                            else:
+                                await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ <b>Valid Invite Link bhejein</b> (jo <code>https://t.me/...</code> se shuru ho):")
+                            continue
                         if step == "adm_btext":
                             cfg["banner_text"] = text
                             u["step"] = None
@@ -835,7 +920,7 @@ async def poll_master():
                                     await send_msg(MASTER_BOT_TOKEN, cid, f"❌ <b>Error:</b> <code>{e}</code>")
                                     continue
                             else:
-                                await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Format:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
+                                await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Channel ka koi <b>post forward</b> karein ya manual format bhejein:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
                                 continue
                             t, k = channel_mgr_ui(cfg, mode)
                             await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
@@ -1083,11 +1168,11 @@ async def poll_master():
                     elif data == "adm_add_active":
                         u["step"] = "adm_add_active"
                         save_db()
-                        await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>FORMAT:</b>\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>", "parse_mode": "HTML"})
+                        await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>ADD ACTIVE CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
                     elif data == "adm_add_down":
                         u["step"] = "adm_add_down"
                         save_db()
-                        await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>FORMAT:</b>\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>", "parse_mode": "HTML"})
+                        await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>ADD DOWN CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
                     elif data.startswith("adm_mv_"):
                         _, _, mode, idx_s = data.split("_")
                         idx = int(idx_s)
