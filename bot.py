@@ -7,9 +7,7 @@ MASTER_ADMIN_ID = int(os.environ.get("ADMIN_ID", "8853022207"))
 PING_URL = os.environ.get("PING_URL", os.environ.get("RENDER_EXTERNAL_URL", "")).strip()
 DEFAULT_SUPPORT_USER = os.environ.get("SUPPORT_USER", "Amit_tricks").lstrip("@").strip()
 
-# Backup ab seedhe aapke aur bot ke DM chat (MASTER_ADMIN_ID) me hoga — koi alag channel nahi chahiye!
 BACKUP_CHAT_ID = MASTER_ADMIN_ID
-
 IST = timezone(timedelta(hours=5, minutes=30))
 DB_FILE = "factory_bots_db.json"
 START_TIME = time.time()
@@ -139,7 +137,7 @@ def extract_forwarded_channel(msg):
     return None, None, None
 
 # ==============================================================================
-# DIRECT DM BACKUP & RESTORE (Seedhe Bot ke DM me Pin aur Restore)
+# DIRECT DM BACKUP & RESTORE
 # ==============================================================================
 async def push_backup_to_dm():
     global SYNC_PENDING
@@ -248,7 +246,7 @@ async def keep_alive_pinger():
         await asyncio.sleep(240)
 
 # ==============================================================================
-# PARALLEL CHANNEL CHECK & PREMIUM GRID BUILDER
+# PARALLEL CHANNEL CHECK & SUPER-SIMPLE CLIENT KEYBOARD
 # ==============================================================================
 async def _check_one_channel(token, uid, ch):
     res = await tg_api(token, "getChatMember", {"chat_id": int(ch["id"]), "user_id": int(uid)})
@@ -290,125 +288,97 @@ def build_channel_grid(cfg, ch_list):
 
 def bot_use_guide_text(bot_uname):
     return (
-        f"📖 <b>BOT USE GUIDE • @{bot_uname}</b>\n"
+        f"📖 <b>BOT KAISE CHALAYE • @{bot_uname}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"1️⃣ <b>Channel Force-Join Kaise Lagayein?</b>\n"
-        f"   • Pehle apne bot <b>@{bot_uname}</b> ko apne channel me <b>Admin</b> banayein.\n"
-        f"   • Phir <b>🟢 ACTIVE</b> (jo pehle dikhega) ya <b>🔴 DOWN</b> (jo baad me dikhega) par click karein aur channel ka koi bhi ek <b>post forward</b> kar dein.\n\n"
-        f"2️⃣ <b>Banner Photo, Text &amp; Buttons:</b>\n"
-        f"   • <b>🖼 BANNER IMG</b> se photo ON/OFF karein aur <b>🎨 CHANGE PHOTO</b> se naya poster lagayein.\n"
-        f"   • <b>📝 BANNER TEXT</b>, <b>🔘 JOIN BTN</b> aur <b>✅ CONTINUE BTN</b> se apni marzi ka text likhein.\n"
-        f"   • <b>📐 GRID: 1/2/3</b> se decide karein ki ek line me kitne Join button dikhenge.\n\n"
-        f"3️⃣ <b>Bonus, Refer &amp; Gift Codes:</b>\n"
-        f"   • <b>💰 RATES</b> se Signup Bonus, Daily Bonus, Per Refer aur Min Withdraw set karein.\n"
-        f"   • <b>🎟 ADD STOCK</b> me gift codes dalein—users <i>Claim Gift Code</i> button se roz 1 code le sakenge.\n\n"
-        f"4️⃣ <b>User View Kaise Check Karein?</b>\n"
-        f"   • <b>👁 PREVIEW GATE</b> dabayein ya chat me <b>/user</b> likhein (wapas panel ke liye <b>/admin</b> bhejein)."
+        f"1️⃣ <b>Channels Kaise Lagayein?</b>\n"
+        f"   • Pehle apne bot <b>@{bot_uname}</b> ko channel me <b>Admin</b> banayein.\n"
+        f"   • Niche <b>🟢 Main Channels</b> (jo pehle dikhenge) ya <b>🔴 Backup Channels</b> (jo baad me dikhenge) dabayein aur channel ka koi bhi <b>post forward</b> kar dein.\n\n"
+        f"2️⃣ <b>Photo, Text aur Button Name:</b>\n"
+        f"   • <b>🖼 Photo: ON/OFF</b> se banner photo chalu ya band karein.\n"
+        f"   • <b>🎨 Photo Badle</b> se naya poster lagayein.\n"
+        f"   • <b>📝 Main Text</b> se upar ka message aur <b>💬 Niche Wala Text</b> se neeche ka message badlein.\n"
+        f"   • <b>🔘 Join Button Name</b> aur <b>✅ Continue Name</b> se buttons ke naam badlein.\n\n"
+        f"3️⃣ <b>Paisa, Bonus aur Gift Code:</b>\n"
+        f"   • <b>💰 Bonus &amp; Refer Set</b> se Signup, Daily, Refer aur Minimum Withdraw set karein.\n"
+        f"   • <b>🎟 Gift Code Dale</b> me codes dalein—users roz 1 code le sakenge.\n\n"
+        f"4️⃣ <b>User Jaisa View Kaise Dekhein?</b>\n"
+        f"   • <b>👁 Preview Dekhe</b> ya <b>👤 User Mode Dekhe</b> dabayein (wapas settings ke liye <b>/admin</b> bhejein)."
     )
 
-def admin_dashboard_ui(cfg, users_dict, stock_list, title_tag, is_master=False):
+# Easy-to-understand Hinglish Button Names for Clients
+def admin_bottom_kb(cfg, is_master=False):
     act_cnt = len(cfg.get("active_channels", []))
     dwn_cnt = len(cfg.get("down_channels", []))
     cols = int(cfg.get("btn_cols", 2))
     img_st = "ON 🟢" if cfg.get("banner_on", True) else "OFF 🔴"
     note_st = "ON 🟢" if cfg.get("note_on", True) else "OFF 🔴"
-    mnt_st = "ON 🔴" if cfg.get("maint_mode", False) else "OFF 🟢"
-    sup_user = DB.get("support_user", DEFAULT_SUPPORT_USER).lstrip("@")
+    lock_st = "ON 🔴" if cfg.get("maint_mode", False) else "OFF 🟢"
 
-    txt = (
-        f"👑 <b>{title_tag} • VIP CONTROL STUDIO</b>\n"
+    rows = [
+        [{"text": f"🖼 Photo: {img_st}"}, {"text": f"💬 Niche Text: {note_st}"}],
+        [{"text": "🎨 Photo Badle"}, {"text": "👁 Preview Dekhe"}],
+        [{"text": "📝 Main Text Badle"}, {"text": "💬 Niche Wala Text"}],
+        [{"text": "🔘 Join Button Name"}, {"text": "✅ Continue Name"}],
+        [{"text": f"🟢 Main Channels ({act_cnt})"}, {"text": f"🔴 Backup Channels ({dwn_cnt})"}],
+        [{"text": f"📐 1 Line Me: {cols} Button"}, {"text": f"🔒 Bot Lock: {lock_st}"}],
+        [{"text": "💰 Bonus & Refer Set"}, {"text": "🔗 How To Earn Link"}],
+        [{"text": "📊 Total Users & Report"}, {"text": "👤 User Ban / Balance"}],
+        [{"text": "🎟 Gift Code Dale"}, {"text": "📢 Sabko Msg Bheje"}],
+        [{"text": "📖 Bot Kaise Chalaye"}, {"text": "👨‍💻 Admin Se Baat Kare"}],
+        [{"text": "👤 User Mode Dekhe"}]
+    ]
+    if is_master:
+        rows.insert(0, [{"text": "🔑 Naya Client Code"}, {"text": f"🤖 Sabhi Client Bots ({len(DB['clones'])})"}])
+        rows.insert(1, [{"text": "☁️ Backup Save Kare"}, {"text": "♻️ Backup Wapas Laye"}])
+        rows.insert(2, [{"text": "👨‍💻 Support ID Badle"}])
+    return {"keyboard": rows, "resize_keyboard": True}
+
+def admin_summary_text(cfg, users_dict, stock_list, title_tag):
+    act_cnt = len(cfg.get("active_channels", []))
+    dwn_cnt = len(cfg.get("down_channels", []))
+    cols = int(cfg.get("btn_cols", 2))
+    img_st = "ON 🟢" if cfg.get("banner_on", True) else "OFF 🔴"
+    note_st = "ON 🟢" if cfg.get("note_on", True) else "OFF 🔴"
+    lock_st = "ON 🔴" if cfg.get("maint_mode", False) else "OFF 🟢"
+    return (
+        f"👑 <b>{title_tag} • ADMIN SETTINGS</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🖼 <b>Banner Img:</b> <code>{img_st}</code>  |  💬 <b>Bottom Note:</b> <code>{note_st}</code>\n"
-        f"📐 <b>Button Grid:</b> <code>{cols} / Line</code>  |  🔧 <b>Maint Mode:</b> <code>{mnt_st}</code>\n"
-        f"🟢 <b>Active Ch:</b> <code>{act_cnt}</code>  |  🔴 <b>Down Ch:</b> <code>{dwn_cnt}</code>\n"
-        f"👥 <b>Total Users:</b> <code>{len(users_dict)}</code>  |  🎟 <b>Code Stock:</b> <code>{len(stock_list)}</code>\n"
+        f"🖼 <b>Photo:</b> <code>{img_st}</code>  |  💬 <b>Niche Text:</b> <code>{note_st}</code>\n"
+        f"📐 <b>1 Line Me:</b> <code>{cols} Button</code>  |  🔒 <b>Bot Lock:</b> <code>{lock_st}</code>\n"
+        f"🟢 <b>Main Channels:</b> <code>{act_cnt}</code>  |  🔴 <b>Backup Channels:</b> <code>{dwn_cnt}</code>\n"
+        f"👥 <b>Total Users:</b> <code>{len(users_dict)}</code>  |  🎟 <b>Gift Codes:</b> <code>{len(stock_list)}</code>\n"
         f"🎁 <b>Signup:</b> <code>{cfg['currency']}{cfg.get('signup_bonus', 10.0)}</code> | "
         f"☀️ <b>Daily:</b> <code>{cfg['currency']}{cfg['daily_bonus']}</code> | "
         f"👥 <b>Refer:</b> <code>{cfg['currency']}{cfg['refer_bonus']}</code> | "
-        f"💸 <b>Min WD:</b> <code>{cfg['currency']}{cfg['min_withdraw']}</code>"
+        f"💸 <b>Min WD:</b> <code>{cfg['currency']}{cfg['min_withdraw']}</code>\n\n"
+        f"👇 <i>Niche diye gaye buttons se apna bot control karein:</i>"
     )
-    rows = [
-        [
-            {"text": f"🖼 BANNER IMG: {img_st}", "callback_data": "adm_tog_banner", "style": "success" if cfg.get("banner_on", True) else "danger"},
-            {"text": f"💬 BOTTOM NOTE: {note_st}", "callback_data": "adm_tog_note", "style": "success" if cfg.get("note_on", True) else "danger"}
-        ],
-        [
-            {"text": "🎨 CHANGE BANNER PHOTO", "callback_data": "adm_photo", "style": "primary"},
-            {"text": "👁 PREVIEW GATE", "callback_data": "adm_preview", "style": "success"}
-        ],
-        [
-            {"text": "📝 BANNER TEXT", "callback_data": "adm_btext", "style": "primary"},
-            {"text": "💬 BOTTOM TEXT", "callback_data": "adm_ntext", "style": "primary"}
-        ],
-        [
-            {"text": "🔘 JOIN BTN TEXT", "callback_data": "adm_jbtn", "style": "primary"},
-            {"text": "✅ CONTINUE BTN", "callback_data": "adm_cbtn", "style": "success"}
-        ],
-        [
-            {"text": f"🟢 ACTIVE CHANNELS ({act_cnt})", "callback_data": "adm_act_list", "style": "success"},
-            {"text": f"🔴 DOWN CHANNELS ({dwn_cnt})", "callback_data": "adm_dwn_list", "style": "danger"}
-        ],
-        [
-            {"text": f"📐 GRID: {cols} / LINE", "callback_data": "adm_cols_menu", "style": "primary"},
-            {"text": f"🔧 MAINT: {mnt_st}", "callback_data": "adm_tog_maint", "style": "danger" if cfg.get("maint_mode") else "success"}
-        ],
-        [
-            {"text": "💰 RATES & BONUS", "callback_data": "adm_rates", "style": "primary"},
-            {"text": "🔗 HOW TO EARN LINK", "callback_data": "adm_hlink", "style": "primary"}
-        ],
-        [
-            {"text": "📊 STATS & TOP REF", "callback_data": "adm_stats", "style": "success"},
-            {"text": "👤 USER MANAGER", "callback_data": "adm_usrmgr", "style": "primary"}
-        ],
-        [
-            {"text": "🎟 ADD GIFT STOCK", "callback_data": "adm_stock", "style": "success"},
-            {"text": "📢 BROADCAST ALL", "callback_data": "adm_bcast", "style": "danger"}
-        ],
-        [
-            {"text": "📖 BOT USE", "callback_data": "adm_bot_use", "style": "primary"},
-            {"text": "👨‍💻 CONNECT ADMIN", "url": f"https://t.me/{sup_user}", "style": "success"}
-        ]
-    ]
-    if is_master:
-        rows.append([
-            {"text": "🔑 GEN CLIENT CODE", "callback_data": "mstr_genkey", "style": "success"},
-            {"text": f"🤖 CLIENT BOTS ({len(DB['clones'])})", "callback_data": "mstr_clones", "style": "primary"}
-        ])
-        rows.append([
-            {"text": "☁️ BACKUP NOW (DM PIN)", "callback_data": "mstr_backup_now", "style": "success"},
-            {"text": "♻️ RESTORE NOW", "callback_data": "mstr_restore_now", "style": "primary"}
-        ])
-        rows.append([
-            {"text": f"👨‍💻 SET SUPPORT (@{sup_user})", "callback_data": "mstr_setsup", "style": "primary"}
-        ])
-    return txt, {"inline_keyboard": rows}
 
 def channel_mgr_ui(cfg, mode):
     is_act = (mode == "active")
     key = "active_channels" if is_act else "down_channels"
     ch_list = cfg.get(key, [])
-    title = "🟢 PART 1 • ACTIVE CHANNELS" if is_act else "🔴 PART 2 • DOWN / BACKUP CHANNELS"
+    title = "🟢 MAIN CHANNELS (Pehle Ye Dikhenge)" if is_act else "🔴 BACKUP CHANNELS (Baad Me Ye Dikhenge)"
     lines, rows = [], []
     for i, ch in enumerate(ch_list):
         lines.append(f"<b>{i+1}. {ch.get('name', 'Channel')}</b>\n   🆔 <code>{ch['id']}</code> | 🔗 {ch['link']}")
-        mv = {"text": "⬇️ To Down", "callback_data": f"adm_mv_{mode}_{i}", "style": "primary"} if is_act else {"text": "⬆️ To Active", "callback_data": f"adm_mv_{mode}_{i}", "style": "success"}
-        dl = {"text": "🗑 Delete", "callback_data": f"adm_del_{mode}_{i}", "style": "danger"}
+        mv = {"text": "⬇️ Backup Me Bheje", "callback_data": f"adm_mv_{mode}_{i}", "style": "primary"} if is_act else {"text": "⬆️ Main Me Bheje", "callback_data": f"adm_mv_{mode}_{i}", "style": "success"}
+        dl = {"text": "🗑 Hataye", "callback_data": f"adm_del_{mode}_{i}", "style": "danger"}
         rows.append([mv, dl])
-    rows.append([{"text": f"➕ ADD {'ACTIVE' if is_act else 'DOWN'} CHANNEL", "callback_data": f"adm_add_{mode}", "style": "success"}])
-    rows.append([{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}])
+    rows.append([{"text": f"➕ NAYA {'MAIN' if is_act else 'BACKUP'} CHANNEL ADD KARE", "callback_data": f"adm_add_{mode}", "style": "success"}])
     body = "\n\n".join(lines) if lines else "<i>Abhi koi channel add nahi hai.</i>"
     return f"<b>{title}</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{body}", {"inline_keyboard": rows}
 
-def user_mgr_ui():
-    kb = {"inline_keyboard": [
-        [{"text": "🚫 BAN USER", "callback_data": "adm_uban", "style": "danger"},
-         {"text": "✅ UNBAN USER", "callback_data": "adm_uunban", "style": "success"}],
-        [{"text": "➕ ADD BALANCE", "callback_data": "adm_uaddbal", "style": "success"},
-         {"text": "➖ CUT BALANCE", "callback_data": "adm_ucutbal", "style": "danger"}],
-        [{"text": "🔄 RESET ALL BALANCES", "callback_data": "adm_resetall", "style": "danger"}],
-        [{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}]
-    ]}
-    return "👤 <b>VIP USER MANAGER</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n\nNiche se koi bhi action chunein:", kb
+def user_mgr_bottom_kb():
+    return {
+        "keyboard": [
+            [{"text": "🚫 User Block Kare"}, {"text": "✅ User Unblock Kare"}],
+            [{"text": "➕ Balance Jode"}, {"text": "➖ Balance Kate"}],
+            [{"text": "🔄 Sabka Balance Zero Kare"}],
+            [{"text": "⬅️ Wapas Settings Me Jaye"}]
+        ],
+        "resize_keyboard": True
+    }
 
 def build_stats_report(cfg, users_dict, stock_list, title_tag):
     cur = cfg["currency"]
@@ -419,15 +389,15 @@ def build_stats_report(cfg, users_dict, stock_list, title_tag):
     top_lines = []
     for idx, (uid_k, u_obj) in enumerate(sorted_u, 1):
         if int(u_obj.get("refs", 0)) > 0:
-            top_lines.append(f"<b>{idx}.</b> {u_obj.get('name', 'User')} (<code>{uid_k}</code>) — <b>{u_obj['refs']} Refs</b>")
-    top_str = "\n".join(top_lines) if top_lines else "<i>Abhi koi referral record nahi hai.</i>"
+            top_lines.append(f"<b>{idx}.</b> {u_obj.get('name', 'User')} (<code>{uid_k}</code>) — <b>{u_obj['refs']} Refer</b>")
+    top_str = "\n".join(top_lines) if top_lines else "<i>Abhi kisi ne refer nahi kiya hai.</i>"
     return (
-        f"📊 <b>{title_tag} • LIVE ANALYTICS</b>\n"
+        f"📊 <b>{title_tag} • BOT REPORT</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"👥 <b>Total Users:</b> <code>{total_u}</code> (🚫 Banned: <code>{banned_cnt}</code>)\n"
-        f"💰 <b>Total Wallet Liability:</b> <code>{cur}{total_bal:.2f}</code>\n"
-        f"🎟 <b>Remaining Gift Stock:</b> <code>{len(stock_list)}</code>\n\n"
-        f"🏆 <b>TOP 5 REFERRERS:</b>\n{top_str}"
+        f"👥 <b>Total Users:</b> <code>{total_u}</code> (🚫 Blocked: <code>{banned_cnt}</code>)\n"
+        f"💰 <b>Users Ka Total Balance:</b> <code>{cur}{total_bal:.2f}</code>\n"
+        f"🎟 <b>Bache Hue Gift Codes:</b> <code>{len(stock_list)}</code>\n\n"
+        f"🏆 <b>TOP 5 REFER KARNE WALE USERS:</b>\n{top_str}"
     )
 
 async def send_gate_card(token, cid, u, cfg, target_channels, part_tag=""):
@@ -530,11 +500,11 @@ async def process_clone_update(clone_id, upd):
         step = u.get("step")
 
         if u.get("banned") and uid not in admins:
-            await send_msg(token, cid, "🚫 <b>You are banned from using this bot!</b>")
+            await send_msg(token, cid, "🚫 <b>Aapko is bot se block kar diya gaya hai!</b>")
             return
 
         if cfg.get("maint_mode") and uid not in admins:
-            await send_msg(token, cid, "🔧 <b>Bot is currently under maintenance!</b>\nKuch der baad dobara try karein.")
+            await send_msg(token, cid, "🔒 <b>Bot abhi update/maintenance me hai!</b>\nThodi der baad dobara try karein.")
             return
 
         if uid in admins and step in ("adm_add_active", "adm_add_down"):
@@ -547,16 +517,12 @@ async def process_clone_update(clone_id, upd):
                     u["step"] = None
                     save_db()
                     t, k = channel_mgr_ui(cfg, mode)
-                    await send_msg(token, cid, f"✅ <b>Public Channel Auto-Added!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
+                    await send_msg(token, cid, f"✅ <b>Channel Apne Aap Add Ho Gaya!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
                 else:
                     u["pending_ch"] = {"mode": mode, "id": int(f_id), "name": f_title}
                     u["step"] = "adm_wait_ch_link"
                     save_db()
-                    await send_msg(
-                        token, cid,
-                        f"✅ <b>Channel Detected:</b> {f_title}\n🆔 <b>ID:</b> <code>{f_id}</code>\n\n"
-                        f"🔗 <b>Ab is channel ka Invite Link bhejein</b> (e.g. <code>https://t.me/+xxxx</code>):"
-                    )
+                    await send_msg(token, cid, f"✅ <b>Channel Mil Gaya:</b> {f_title}\n🆔 <b>ID:</b> <code>{f_id}</code>\n\n🔗 <b>Ab is channel ka Join Link bhejein:</b>")
                 return
 
         if "photo" in msg and uid in admins and step == "adm_photo":
@@ -564,13 +530,12 @@ async def process_clone_update(clone_id, upd):
             cfg["banner_on"] = True
             u["step"] = None
             save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await send_msg(token, cid, f"✅ <b>Banner Photo Updated!</b>\n\n{t}", k)
+            await send_msg(token, cid, f"✅ <b>Nayi Photo Lag Gayi!</b>\n\n{admin_summary_text(cfg, c['users'], c['stock'], '@' + c.get('username', 'Bot'))}", admin_bottom_kb(cfg))
             return
 
         if "text" not in msg:
             return
-        text = msg["text"]
+        text = msg["text"].strip()
 
         if text == "/ping":
             t0 = time.time()
@@ -578,39 +543,192 @@ async def process_clone_update(clone_id, upd):
             ms = int((time.time() - t0) * 1000)
             if m.get("ok"):
                 await tg_api(token, "editMessageText", {
-                    "chat_id": cid,
-                    "message_id": m["result"]["message_id"],
+                    "chat_id": cid, "message_id": m["result"]["message_id"],
                     "text": f"🏓 <b>PONG!</b>\n⚡ <b>Speed:</b> <code>{ms}ms</code>\n⏱ <b>Uptime:</b> <code>{format_uptime()}</code>",
                     "parse_mode": "HTML"
                 })
             return
 
+        # --- CLIENT ADMIN SIMPLE BUTTON HANDLER ---
         if uid in admins:
-            if text == "/admin":
+            if text in ("/admin", "⬅️ Wapas Settings Me Jaye"):
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
+                await send_msg(token, cid, admin_summary_text(cfg, c["users"], c["stock"], f"@{c.get('username')}"), admin_bottom_kb(cfg))
+                return
+
+            if text in ("👤 User Mode Dekhe", "/user"):
+                u["step"] = None
+                save_db()
+                await clone_gate_or_menu(clone_id, cid, uid, name)
+                return
+
+            if text.startswith("🖼 Photo:"):
+                cfg["banner_on"] = not cfg.get("banner_on", True)
+                save_db()
+                await send_msg(token, cid, f"🖼 <b>Banner Photo ab {'ON 🟢' if cfg['banner_on'] else 'OFF 🔴'} hai!</b>", admin_bottom_kb(cfg))
+                return
+
+            if text.startswith("💬 Niche Text:"):
+                cfg["note_on"] = not cfg.get("note_on", True)
+                save_db()
+                await send_msg(token, cid, f"💬 <b>Niche Wala Message ab {'ON 🟢' if cfg['note_on'] else 'OFF 🔴'} hai!</b>", admin_bottom_kb(cfg))
+                return
+
+            if text.startswith("🔒 Bot Lock:"):
+                cfg["maint_mode"] = not cfg.get("maint_mode", False)
+                save_db()
+                await send_msg(token, cid, f"🔒 <b>Bot Lock ab {'ON 🔴 (Users ke liye band)' if cfg['maint_mode'] else 'OFF 🟢 (Users ke liye chalu)'} hai!</b>", admin_bottom_kb(cfg))
+                return
+
+            if text == "🎨 Photo Badle":
+                u["step"] = "adm_photo"
+                save_db()
+                await send_msg(token, cid, "🎨 <b>NAYI BANNER PHOTO BHEJEIN:</b>\n<i>(Apni gallery se koi bhi photo bhejein)</i>")
+                return
+
+            if text == "👁 Preview Dekhe":
+                sample_ch = cfg.get("active_channels") or cfg.get("down_channels") or [{"name": "Sample", "link": "https://t.me/telegram"}]
+                await send_gate_card(token, cid, u, cfg, sample_ch, "\n\n👁 <i>(ADMIN PREVIEW)</i>")
+                return
+
+            if text == "📝 Main Text Badle":
+                u["step"] = "adm_btext"
+                save_db()
+                await send_msg(token, cid, "📝 <b>NAYA MAIN MESSAGE LIKH KAR BHEJEIN:</b>")
+                return
+
+            if text == "💬 Niche Wala Text":
+                u["step"] = "adm_ntext"
+                save_db()
+                await send_msg(token, cid, "💬 <b>NAYA NICHE WALA MESSAGE LIKH KAR BHEJEIN:</b>")
+                return
+
+            if text == "🔘 Join Button Name":
+                u["step"] = "adm_jbtn"
+                save_db()
+                await send_msg(token, cid, f"🔘 <b>JOIN BUTTON KA NAYA NAAM BHEJEIN:</b>\nAbhi hai: <code>{cfg.get('join_btn_text', '👥 Join')}</code>\nExample: <code>🔥 Join Now</code>")
+                return
+
+            if text == "✅ Continue Name":
+                u["step"] = "adm_cbtn"
+                save_db()
+                await send_msg(token, cid, f"✅ <b>CONTINUE BUTTON KA NAYA NAAM BHEJEIN:</b>\nAbhi hai: <code>{cfg.get('cont_btn_text', '✅ Continue')}</code>\nExample: <code>🎁 Claim Now</code>")
+                return
+
+            if text.startswith("🟢 Main Channels"):
+                t, k = channel_mgr_ui(cfg, "active")
                 await send_msg(token, cid, t, k)
                 return
+
+            if text.startswith("🔴 Backup Channels"):
+                t, k = channel_mgr_ui(cfg, "down")
+                await send_msg(token, cid, t, k)
+                return
+
+            if text.startswith("📐 1 Line Me:"):
+                kb = {"keyboard": [[{"text": "1️⃣ 1 Button / Line"}, {"text": "2️⃣ 2 Buttons / Line"}, {"text": "3️⃣ 3 Buttons / Line"}], [{"text": "⬅️ Wapas Settings Me Jaye"}]], "resize_keyboard": True}
+                await send_msg(token, cid, "📐 <b>1 LINE ME KITNE JOIN BUTTON RAKHNE HAIN?</b>\nNiche se chunein:", kb)
+                return
+
+            if text in ("1️⃣ 1 Button / Line", "2️⃣ 2 Buttons / Line", "3️⃣ 3 Buttons / Line"):
+                cfg["btn_cols"] = int(text[0])
+                save_db()
+                await send_msg(token, cid, f"✅ <b>Set Ho Gaya: 1 Line Me {cfg['btn_cols']} Button!</b>", admin_bottom_kb(cfg))
+                return
+
+            if text == "💰 Bonus & Refer Set":
+                u["step"] = "adm_rates"
+                save_db()
+                await send_msg(token, cid, "💰 <b>IS FORMAT ME 4 NUMBER BHEJEIN:</b>\n\n<code>SignupBonus | DailyBonus | ReferBonus | MinWithdraw</code>\nExample: <code>10 | 15 | 20 | 100</code>")
+                return
+
+            if text == "🔗 How To Earn Link":
+                u["step"] = "adm_hlink"
+                save_db()
+                await send_msg(token, cid, f"🔗 <b>NAYA HOW TO EARN LINK BHEJEIN:</b>\nAbhi hai: <code>{cfg['how_link']}</code>")
+                return
+
+            if text == "📊 Total Users & Report":
+                await send_msg(token, cid, build_stats_report(cfg, c["users"], c["stock"], f"@{c.get('username')}"), admin_bottom_kb(cfg))
+                return
+
+            if text == "👤 User Ban / Balance":
+                await send_msg(token, cid, "👤 <b>USER BLOCK / BALANCE CONTROL</b>\nNiche se option chunein:", user_mgr_bottom_kb())
+                return
+
+            if text == "🚫 User Block Kare":
+                u["step"] = "adm_uban"
+                save_db()
+                await send_msg(token, cid, "🆔 <b>JIS USER KO BLOCK KARNA HAI USKI ID BHEJEIN:</b>")
+                return
+
+            if text == "✅ User Unblock Kare":
+                u["step"] = "adm_uunban"
+                save_db()
+                await send_msg(token, cid, "🆔 <b>JIS USER KO UNBLOCK KARNA HAI USKI ID BHEJEIN:</b>")
+                return
+
+            if text == "➕ Balance Jode":
+                u["step"] = "adm_uaddbal"
+                save_db()
+                await send_msg(token, cid, "💰 <b>IS FORMAT ME BHEJEIN:</b>\n<code>UserID | Amount</code>\nExample: <code>123456789 | 50</code>")
+                return
+
+            if text == "➖ Balance Kate":
+                u["step"] = "adm_ucutbal"
+                save_db()
+                await send_msg(token, cid, "💰 <b>IS FORMAT ME BHEJEIN:</b>\n<code>UserID | Amount</code>\nExample: <code>123456789 | 50</code>")
+                return
+
+            if text == "🔄 Sabka Balance Zero Kare":
+                for uo in c["users"].values():
+                    uo["bal"] = 0.0
+                    uo["last_bonus"] = ""
+                    uo["last_code"] = ""
+                save_db()
+                await send_msg(token, cid, "🔄 <b>Sabhi Users Ka Balance Zero Kar Diya Gaya Hai!</b>", admin_bottom_kb(cfg))
+                return
+
+            if text == "🎟 Gift Code Dale":
+                u["step"] = "adm_stock"
+                save_db()
+                await send_msg(token, cid, "🎟 <b>GIFT CODES BHEJEIN (Space ya New Line me):</b>")
+                return
+
+            if text == "📢 Sabko Msg Bheje":
+                u["step"] = "adm_bcast"
+                save_db()
+                await send_msg(token, cid, "📢 <b>JO MESSAGE SABHI USERS KO BHEJNA HAI WO LIKHEIN:</b>")
+                return
+
+            if text == "📖 Bot Kaise Chalaye":
+                await send_msg(token, cid, bot_use_guide_text(c.get("username", "Bot")), admin_bottom_kb(cfg))
+                return
+
+            if text == "👨‍💻 Admin Se Baat Kare":
+                sup = DB.get("support_user", DEFAULT_SUPPORT_USER).lstrip("@")
+                await send_msg(token, cid, f"👨‍💻 <b>ADMIN SUPPORT</b>\n\nKisi bhi help ke liye direct message karein: @{sup}", {"inline_keyboard": [[{"text": f"💬 MESSAGE @{sup}", "url": f"https://t.me/{sup}", "style": "success"}]]})
+                return
+
+            # Text Step Handlers
             if step == "adm_uban":
                 u["step"] = None
-                tid = text.strip()
-                if tid in c["users"]:
-                    c["users"][tid]["banned"] = True
+                if text in c["users"]:
+                    c["users"][text]["banned"] = True
                     save_db()
-                    await send_msg(token, cid, f"🚫 <b>User <code>{tid}</code> Banned!</b>")
+                    await send_msg(token, cid, f"🚫 <b>User <code>{text}</code> Block Ho Gaya!</b>", admin_bottom_kb(cfg))
                 else:
-                    await send_msg(token, cid, "⚠️ User ID not found!")
+                    await send_msg(token, cid, "⚠️ Ye User ID bot me nahi mili!", admin_bottom_kb(cfg))
                 return
             if step == "adm_uunban":
                 u["step"] = None
-                tid = text.strip()
-                if tid in c["users"]:
-                    c["users"][tid]["banned"] = False
+                if text in c["users"]:
+                    c["users"][text]["banned"] = False
                     save_db()
-                    await send_msg(token, cid, f"✅ <b>User <code>{tid}</code> Unbanned!</b>")
+                    await send_msg(token, cid, f"✅ <b>User <code>{text}</code> Unblock Ho Gaya!</b>", admin_bottom_kb(cfg))
                 else:
-                    await send_msg(token, cid, "⚠️ User ID not found!")
+                    await send_msg(token, cid, "⚠️ Ye User ID bot me nahi mili!", admin_bottom_kb(cfg))
                 return
             if step in ("adm_uaddbal", "adm_ucutbal"):
                 is_add = (step == "adm_uaddbal")
@@ -624,60 +742,55 @@ async def process_clone_update(clone_id, upd):
                         else:
                             c["users"][parts[0]]["bal"] = max(0.0, c["users"][parts[0]]["bal"] - amt)
                         save_db()
-                        await send_msg(token, cid, f"✅ <b>Updated Balance for <code>{parts[0]}</code>:</b> <code>{cfg['currency']}{c['users'][parts[0]]['bal']:.2f}</code>")
+                        await send_msg(token, cid, f"✅ <b>Naya Balance:</b> <code>{cfg['currency']}{c['users'][parts[0]]['bal']:.2f}</code>", admin_bottom_kb(cfg))
                     except ValueError:
-                        await send_msg(token, cid, "⚠️ Invalid amount!")
+                        await send_msg(token, cid, "⚠️ Galat amount!", admin_bottom_kb(cfg))
                 else:
-                    await send_msg(token, cid, "⚠️ Format: <code>UserID | Amount</code>")
+                    await send_msg(token, cid, "⚠️ Sahi Format: <code>UserID | Amount</code>", admin_bottom_kb(cfg))
                 return
             if step == "adm_jbtn":
-                cfg["join_btn_text"] = text.strip()
+                cfg["join_btn_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ <b>Join Button Text Updated:</b> <code>{cfg['join_btn_text']}</code>\n\n{t}", k)
+                await send_msg(token, cid, f"✅ <b>Join Button Name Badal Gaya:</b> <code>{text}</code>", admin_bottom_kb(cfg))
                 return
             if step == "adm_cbtn":
-                cfg["cont_btn_text"] = text.strip()
+                cfg["cont_btn_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ <b>Continue Button Text Updated:</b> <code>{cfg['cont_btn_text']}</code>\n\n{t}", k)
+                await send_msg(token, cid, f"✅ <b>Continue Button Name Badal Gaya:</b> <code>{text}</code>", admin_bottom_kb(cfg))
                 return
             if step == "adm_wait_ch_link":
                 pch = u.get("pending_ch")
-                if pch and text.strip().startswith("http"):
+                if pch and text.startswith("http"):
                     mode = pch["mode"]
                     key = "active_channels" if mode == "active" else "down_channels"
-                    cfg.setdefault(key, []).append({"name": pch["name"], "id": pch["id"], "link": text.strip()})
+                    cfg.setdefault(key, []).append({"name": pch["name"], "id": pch["id"], "link": text})
                     u["pending_ch"] = None
                     u["step"] = None
                     save_db()
                     t, k = channel_mgr_ui(cfg, mode)
-                    await send_msg(token, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
+                    await send_msg(token, cid, f"✅ <b>Channel Add Ho Gaya!</b>\n\n{t}", k)
                 else:
-                    await send_msg(token, cid, "⚠️ <b>Valid Invite Link bhejein</b> (jo <code>https://t.me/...</code> se shuru ho):")
+                    await send_msg(token, cid, "⚠️ <b>Sahi Join Link bhejein</b> (jo <code>https://t.me/...</code> se shuru ho):")
                 return
             if step == "adm_btext":
                 cfg["banner_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ <b>Banner Text Updated!</b>\n\n{t}", k)
+                await send_msg(token, cid, "✅ <b>Main Text Badal Gaya!</b>", admin_bottom_kb(cfg))
                 return
             if step == "adm_ntext":
                 cfg["note_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ <b>Bottom Text Updated!</b>\n\n{t}", k)
+                await send_msg(token, cid, "✅ <b>Niche Wala Text Badal Gaya!</b>", admin_bottom_kb(cfg))
                 return
             if step == "adm_hlink":
-                cfg["how_link"] = text.strip()
+                cfg["how_link"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ <b>Link Updated!</b>\n\n{t}", k)
+                await send_msg(token, cid, "✅ <b>Link Badal Gaya!</b>", admin_bottom_kb(cfg))
                 return
             if step == "adm_rates":
                 u["step"] = None
@@ -691,8 +804,7 @@ async def process_clone_update(clone_id, upd):
                         save_db()
                     except ValueError:
                         pass
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ <b>Rates &amp; Bonus Updated!</b>\n\n{t}", k)
+                await send_msg(token, cid, "✅ <b>Bonus aur Refer Rates Set Ho Gaye!</b>", admin_bottom_kb(cfg))
                 return
             if step in ("adm_add_active", "adm_add_down"):
                 u["step"] = None
@@ -703,22 +815,19 @@ async def process_clone_update(clone_id, upd):
                     try:
                         cfg.setdefault(key, []).append({"name": parts[0], "id": int(parts[1]), "link": parts[2]})
                         save_db()
+                        t, k = channel_mgr_ui(cfg, mode)
+                        await send_msg(token, cid, f"✅ <b>Channel Add Ho Gaya!</b>\n\n{t}", k)
                     except Exception as e:
                         await send_msg(token, cid, f"❌ <b>Error:</b> <code>{e}</code>")
-                        return
                 else:
-                    await send_msg(token, cid, "⚠️ Channel ka koi <b>post forward</b> karein ya manual format bhejein:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
-                    return
-                t, k = channel_mgr_ui(cfg, mode)
-                await send_msg(token, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
+                    await send_msg(token, cid, "⚠️ Channel ka koi <b>post forward</b> karein ya is format me bhejein:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
                 return
             if step == "adm_stock":
                 u["step"] = None
                 codes = [x.strip() for x in text.split() if x.strip()]
                 c["stock"].extend(codes)
                 save_db()
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"✅ Added <b>{len(codes)}</b> codes!\n\n{t}", k)
+                await send_msg(token, cid, f"✅ <b>{len(codes)} Gift Codes Add Ho Gaye!</b>", admin_bottom_kb(cfg))
                 return
             if step == "adm_bcast":
                 u["step"] = None
@@ -728,8 +837,7 @@ async def process_clone_update(clone_id, upd):
                     if r.get("ok"):
                         sent += 1
                     await asyncio.sleep(0.05)
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"📢 <b>Broadcast Sent to {sent} Users!</b>\n\n{t}", k)
+                await send_msg(token, cid, f"📢 <b>Message {sent} Users Ko Bhej Diya Gaya!</b>", admin_bottom_kb(cfg))
                 return
 
         if text.startswith("/start"):
@@ -740,13 +848,8 @@ async def process_clone_update(clone_id, upd):
                     u["ref_by"] = parts[1]
                     save_db()
             if uid == int(c["admin_id"]):
-                t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-                await send_msg(token, cid, f"👑 <b>WELCOME ADMIN!</b>\nAapka VIP Control Studio niche ready hai:\n\n{t}", k)
+                await send_msg(token, cid, admin_summary_text(cfg, c["users"], c["stock"], f"@{c.get('username')}"), admin_bottom_kb(cfg))
                 return
-            await clone_gate_or_menu(clone_id, cid, uid, name)
-            return
-
-        if text == "/user" and uid in admins:
             await clone_gate_or_menu(clone_id, cid, uid, name)
             return
 
@@ -760,7 +863,7 @@ async def process_clone_update(clone_id, upd):
 
         cur = cfg["currency"]
         if step == "save_payout":
-            u["payout_upi"] = text.strip()
+            u["payout_upi"] = text
             u["step"] = None
             save_db()
             await send_msg(token, cid, f"✅ <b>Payout Saved:</b> <code>{u['payout_upi']}</code>", main_menu_kb())
@@ -768,7 +871,7 @@ async def process_clone_update(clone_id, upd):
             u["step"] = None
             min_wd = float(cfg["min_withdraw"])
             try:
-                amt = float(text.strip())
+                amt = float(text)
             except ValueError:
                 amt = -1
             if amt < min_wd or amt > u["bal"]:
@@ -864,117 +967,14 @@ async def process_clone_update(clone_id, upd):
                 asyncio.create_task(send_msg(token, int(t_uid), f"❌ <b>Your Withdrawal of {cur}{amt:.2f} was Rejected.</b>\n💰 Amount refunded to your balance!"))
             return
 
-        if data == "adm_home":
-            u["step"] = None
-            save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_bot_use":
-            kb = {"inline_keyboard": [[{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}]]}
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": bot_use_guide_text(c.get("username", "Bot")), "parse_mode": "HTML", "reply_markup": kb})
-        elif data == "adm_stats":
-            kb = {"inline_keyboard": [[{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}]]}
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": build_stats_report(cfg, c["users"], c["stock"], f"@{c.get('username')}"), "parse_mode": "HTML", "reply_markup": kb})
-        elif data == "adm_tog_banner":
-            cfg["banner_on"] = not cfg.get("banner_on", True)
-            save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_tog_note":
-            cfg["note_on"] = not cfg.get("note_on", True)
-            save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_tog_maint":
-            cfg["maint_mode"] = not cfg.get("maint_mode", False)
-            save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_preview":
-            sample_ch = cfg.get("active_channels") or cfg.get("down_channels") or [{"name": "Sample", "link": "https://t.me/telegram"}]
-            await send_gate_card(token, cid, u, cfg, sample_ch, "\n\n👁 <i>(ADMIN LIVE PREVIEW)</i>")
-        elif data == "adm_usrmgr":
-            t, k = user_mgr_ui()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_resetall":
-            for uo in c["users"].values():
-                uo["bal"] = 0.0
-                uo["last_bonus"] = ""
-                uo["last_code"] = ""
-            save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"🔄 <b>All User Balances &amp; Daily Claims Reset!</b>\n\n{t}", "parse_mode": "HTML", "reply_markup": k})
-        elif data in ("adm_uban", "adm_uunban"):
-            u["step"] = data
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🆔 <b>SEND USER NUMERIC ID:</b>", "parse_mode": "HTML"})
-        elif data in ("adm_uaddbal", "adm_ucutbal"):
-            u["step"] = data
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "💰 <b>SEND IN FORMAT:</b>\n<code>UserID | Amount</code>\nExample: <code>123456789 | 50</code>", "parse_mode": "HTML"})
-        elif data == "adm_jbtn":
-            u["step"] = "adm_jbtn"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"🔘 <b>SEND NEW JOIN BUTTON TEXT:</b>\n\nCurrent: <code>{cfg.get('join_btn_text', '👥 Join')}</code>", "parse_mode": "HTML"})
-        elif data == "adm_cbtn":
-            u["step"] = "adm_cbtn"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"✅ <b>SEND NEW CONTINUE BUTTON TEXT:</b>\n\nCurrent: <code>{cfg.get('cont_btn_text', '✅ Continue')}</code>", "parse_mode": "HTML"})
-        elif data == "adm_cols_menu":
-            cur_c = int(cfg.get("btn_cols", 2))
-            k = {"inline_keyboard": [[
-                {"text": f"{'✅ ' if cur_c==1 else ''}1 / Line", "callback_data": "adm_setcol_1", "style": "primary"},
-                {"text": f"{'✅ ' if cur_c==2 else ''}2 / Line", "callback_data": "adm_setcol_2", "style": "success"},
-                {"text": f"{'✅ ' if cur_c==3 else ''}3 / Line", "callback_data": "adm_setcol_3", "style": "primary"}
-            ], [{"text": "⬅️ BACK", "callback_data": "adm_home", "style": "danger"}]]}
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📐 <b>1 LINE ME KITNE JOIN BUTTON RAKHNE HAIN?</b>", "parse_mode": "HTML", "reply_markup": k})
-        elif data.startswith("adm_setcol_"):
-            cfg["btn_cols"] = int(data.split("_")[-1])
-            save_db()
-            t, k = admin_dashboard_ui(cfg, c["users"], c["stock"], f"@{c.get('username')}")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"✅ <b>Updated!</b>\n\n{t}", "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_photo":
-            u["step"] = "adm_photo"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🎨 <b>SEND NEW BANNER PHOTO NOW:</b>", "parse_mode": "HTML"})
-        elif data == "adm_btext":
-            u["step"] = "adm_btext"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📝 <b>SEND NEW BANNER TEXT:</b>", "parse_mode": "HTML"})
-        elif data == "adm_ntext":
-            u["step"] = "adm_ntext"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "💬 <b>SEND NEW BOTTOM NOTE TEXT:</b>", "parse_mode": "HTML"})
-        elif data == "adm_hlink":
-            u["step"] = "adm_hlink"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔗 <b>SEND NEW HOW TO EARN LINK:</b>", "parse_mode": "HTML"})
-        elif data == "adm_rates":
-            u["step"] = "adm_rates"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "💰 <b>SEND 4 VALUES IN THIS FORMAT:</b>\n\n<code>SignupBonus | DailyBonus | ReferBonus | MinWithdraw</code>\nExample:\n<code>10 | 15 | 20 | 100</code>", "parse_mode": "HTML"})
-        elif data == "adm_stock":
-            u["step"] = "adm_stock"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🎟 <b>SEND GIFT CODES:</b>", "parse_mode": "HTML"})
-        elif data == "adm_bcast":
-            u["step"] = "adm_bcast"
-            save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📢 <b>SEND BROADCAST MESSAGE:</b>", "parse_mode": "HTML"})
-        elif data == "adm_act_list":
-            t, k = channel_mgr_ui(cfg, "active")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_dwn_list":
-            t, k = channel_mgr_ui(cfg, "down")
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_add_active":
+        if data == "adm_add_active":
             u["step"] = "adm_add_active"
             save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>ADD ACTIVE CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
+            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>NAYA MAIN CHANNEL ADD KARE</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
         elif data == "adm_add_down":
             u["step"] = "adm_add_down"
             save_db()
-            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>ADD DOWN CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
+            await tg_api(token, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>NAYA BACKUP CHANNEL ADD KARE</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
         elif data.startswith("adm_mv_"):
             _, _, mode, idx_s = data.split("_")
             idx = int(idx_s)
@@ -1043,11 +1043,8 @@ def get_builder(uid, name="User"):
     suid = str(uid)
     if suid not in DB["builders"]:
         DB["builders"][suid] = {
-            "name": name,
-            "unlocked": False,
-            "pending_token": "",
-            "pending_username": "",
-            "pending_admin_id": "",
+            "name": name, "unlocked": False,
+            "pending_token": "", "pending_username": "", "pending_admin_id": "",
             "step": None
         }
         save_db()
@@ -1063,7 +1060,7 @@ def builder_setup_ui(uid):
     adm_status = f"✅ <code>{adm}</code>" if adm else "❌ <i>Not Set</i>"
 
     txt = (
-        f"🔓 <b>SECRET CODE VERIFIED • CREATE YOUR BOT</b>\n"
+        f"🔓 <b>SECRET CODE VERIFIED • APNA BOT BANAYEIN</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"Apna bot live karne ke liye niche diye gaye <b>2 options</b> set karein:\n\n"
         f"1️⃣ <b>Bot Token:</b> {tok_status}\n"
@@ -1076,7 +1073,7 @@ def builder_setup_ui(uid):
         ]
     ]
     if tok and adm:
-        rows.append([{"text": "🚀 LAUNCH & ACTIVATE MY BOT", "callback_data": "bld_launch", "style": "success"}])
+        rows.append([{"text": "🚀 BOT START KARE", "callback_data": "bld_launch", "style": "success"}])
     return txt, {"inline_keyboard": rows}
 
 def master_clones_ui():
@@ -1085,13 +1082,12 @@ def master_clones_ui():
         is_on = co.get("active", True)
         st_icon = "🟢" if is_on else "⏸"
         lines.append(f"{st_icon} <b>@{co.get('username')}</b> | Users: <code>{len(co['users'])}</code> | Admin: <code>{co['admin_id']}</code>")
-        tog_btn = {"text": f"{'⏸ Pause' if is_on else '▶️ Start'} @{co.get('username')}", "callback_data": f"mstr_ctog_{k_id}", "style": "primary" if is_on else "success"}
+        tog_btn = {"text": f"{'⏸ Band Kare' if is_on else '▶️ Chalu Kare'} @{co.get('username')}", "callback_data": f"mstr_ctog_{k_id}", "style": "primary" if is_on else "success"}
         del_btn = {"text": "🗑 Delete", "callback_data": f"mstr_cdel_{k_id}", "style": "danger"}
         rows.append([tog_btn, del_btn])
-    rows.append([{"text": "📢 GLOBAL BROADCAST (ALL CLIENT BOTS)", "callback_data": "mstr_gbcast", "style": "danger"}])
-    rows.append([{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}])
+    rows.append([{"text": "📢 SABHI CLIENT BOTS ME MSG BHEJE", "callback_data": "mstr_gbcast", "style": "danger"}])
     body = "\n\n".join(lines) if lines else "<i>Abhi koi client bot active nahi hai.</i>"
-    return f"🤖 <b>CLIENT BOTS MANAGER ({len(DB['clones'])})</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{body}", {"inline_keyboard": rows}
+    return f"🤖 <b>SABHI CLIENT BOTS ({len(DB['clones'])})</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{body}", {"inline_keyboard": rows}
 
 async def master_open_menu(cid, uid):
     cfg = DB["master_cfg"]
@@ -1160,11 +1156,11 @@ async def process_master_update(upd, master_uname):
         step = u.get("step")
 
         if u.get("banned") and uid != MASTER_ADMIN_ID:
-            await send_msg(MASTER_BOT_TOKEN, cid, "🚫 <b>You are banned from using this bot!</b>")
+            await send_msg(MASTER_BOT_TOKEN, cid, "🚫 <b>Aapko is bot se block kar diya gaya hai!</b>")
             return
 
         if cfg.get("maint_mode") and uid != MASTER_ADMIN_ID:
-            await send_msg(MASTER_BOT_TOKEN, cid, "🔧 <b>Bot is currently under maintenance!</b>\nKuch der baad dobara try karein.")
+            await send_msg(MASTER_BOT_TOKEN, cid, "🔒 <b>Bot abhi update/maintenance me hai!</b>\nThodi der baad dobara try karein.")
             return
 
         if uid == MASTER_ADMIN_ID and step in ("adm_add_active", "adm_add_down"):
@@ -1177,16 +1173,12 @@ async def process_master_update(upd, master_uname):
                     u["step"] = None
                     save_db()
                     t, k = channel_mgr_ui(cfg, mode)
-                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Public Channel Auto-Added!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
+                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Apne Aap Add Ho Gaya!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
                 else:
                     u["pending_ch"] = {"mode": mode, "id": int(f_id), "name": f_title}
                     u["step"] = "adm_wait_ch_link"
                     save_db()
-                    await send_msg(
-                        MASTER_BOT_TOKEN, cid,
-                        f"✅ <b>Channel Detected:</b> {f_title}\n🆔 <b>ID:</b> <code>{f_id}</code>\n\n"
-                        f"🔗 <b>Ab is channel ka Invite Link bhejein</b> (e.g. <code>https://t.me/+xxxx</code>):"
-                    )
+                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Mil Gaya:</b> {f_title}\n🆔 <b>ID:</b> <code>{f_id}</code>\n\n🔗 <b>Ab is channel ka Join Link bhejein:</b>")
                 return
 
         if "photo" in msg and uid == MASTER_ADMIN_ID and step == "adm_photo":
@@ -1194,8 +1186,7 @@ async def process_master_update(upd, master_uname):
             cfg["banner_on"] = True
             u["step"] = None
             save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Banner Photo Updated!</b>\n\n{t}", k)
+            await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Nayi Photo Lag Gayi!</b>\n\n{admin_summary_text(cfg, DB['master_users'], DB['master_stock'], 'MASTER BOT')}", admin_bottom_kb(cfg, is_master=True))
             return
 
         if "text" not in msg:
@@ -1208,14 +1199,8 @@ async def process_master_update(upd, master_uname):
             ms = int((time.time() - t0) * 1000)
             if m.get("ok"):
                 await tg_api(MASTER_BOT_TOKEN, "editMessageText", {
-                    "chat_id": cid,
-                    "message_id": m["result"]["message_id"],
-                    "text": (
-                        f"🏓 <b>PONG! • FACTORY ONLINE</b>\n"
-                        f"⚡ <b>Ping:</b> <code>{ms}ms</code>\n"
-                        f"⏱ <b>Uptime:</b> <code>{format_uptime()}</code>\n"
-                        f"🤖 <b>Active Clones:</b> <code>{len(RUNNING_TASKS)}</code>"
-                    ),
+                    "chat_id": cid, "message_id": m["result"]["message_id"],
+                    "text": f"🏓 <b>PONG! • FACTORY ONLINE</b>\n⚡ <b>Ping:</b> <code>{ms}ms</code>\n⏱ <b>Uptime:</b> <code>{format_uptime()}</code>\n🤖 <b>Active Clones:</b> <code>{len(RUNNING_TASKS)}</code>",
                     "parse_mode": "HTML"
                 })
             return
@@ -1256,12 +1241,26 @@ async def process_master_update(upd, master_uname):
                 await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Admin ID Set: <code>{text}</code></b>\n\n{t}", k)
                 return
 
+        # --- MASTER ADMIN SIMPLE BUTTON HANDLER ---
         if uid == MASTER_ADMIN_ID:
-            if text == "/backup":
-                ok, info = await push_backup_to_dm()
-                await send_msg(MASTER_BOT_TOKEN, cid, f"{'✅' if ok else '❌'} <b>{info}</b>")
+            if text in ("/admin", "⬅️ Wapas Settings Me Jaye"):
+                u["step"] = None
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, admin_summary_text(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT"), admin_bottom_kb(cfg, is_master=True))
                 return
-            if text == "/restore":
+
+            if text in ("👤 User Mode Dekhe", "/user"):
+                u["step"] = None
+                save_db()
+                await master_gate_or_menu(cid, uid, name)
+                return
+
+            if text in ("/backup", "☁️ Backup Save Kare"):
+                ok, info = await push_backup_to_dm()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"{'✅' if ok else '❌'} <b>{info}</b>", admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text in ("/restore", "♻️ Backup Wapas Laye"):
                 rep_doc = msg.get("reply_to_message", {}).get("document")
                 if rep_doc:
                     f_res = await tg_api(MASTER_BOT_TOKEN, "getFile", {"file_id": rep_doc["file_id"]})
@@ -1274,53 +1273,207 @@ async def process_master_update(upd, master_uname):
                         for cid_k, cdata in DB["clones"].items():
                             if cdata.get("active", True):
                                 start_clone_task(cid_k)
-                        await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>File Se Backup Restored!</b>\n👥 Users: <code>{len(DB['master_users'])}</code> | 🤖 Clones: <code>{len(DB['clones'])}</code>")
+                        await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>File Se Backup Restored!</b>\n👥 Users: <code>{len(DB['master_users'])}</code> | 🤖 Clones: <code>{len(DB['clones'])}</code>", admin_bottom_kb(cfg, is_master=True))
                 else:
                     ok, info = await restore_db_from_dm()
-                    await send_msg(MASTER_BOT_TOKEN, cid, f"{'✅' if ok else '❌'} <b>{info}</b>")
+                    await send_msg(MASTER_BOT_TOKEN, cid, f"{'✅' if ok else '❌'} <b>{info}</b>", admin_bottom_kb(cfg, is_master=True))
                 return
-            if text == "/genkey":
+
+            if text in ("/genkey", "🔑 Naya Client Code"):
                 new_k = generate_secret_key()
                 await send_msg(
                     MASTER_BOT_TOKEN, cid,
-                    f"🔑 <b>NEW CLIENT CODE WORD GENERATED!</b>\n"
+                    f"🔑 <b>NAYA CLIENT CODE BAN GAYA!</b>\n"
                     f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
                     f"Tap to Copy:\n<code>{new_k}</code>\n\n"
-                    f"<i>Jise bot chahiye use ye code bhej dein—bot me ye code dalte hi uske samne Add Bot Token aur Set Admin ID ke option khul jayenge!</i>"
+                    f"<i>Jise bot chahiye use ye code bhej dein—bot me ye code dalte hi uske samne Add Bot Token aur Set Admin ID ke option khul jayenge!</i>",
+                    admin_bottom_kb(cfg, is_master=True)
                 )
                 return
-            if text == "/admin":
-                u["step"] = None
-                save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
+
+            if text.startswith("🤖 Sabhi Client Bots"):
+                t, k = master_clones_ui()
                 await send_msg(MASTER_BOT_TOKEN, cid, t, k)
                 return
+
+            if text == "👨‍💻 Support ID Badle":
+                u["step"] = "mstr_setsup"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"👨‍💻 <b>NAYA SUPPORT USERNAME BHEJEIN:</b>\nAbhi hai: <code>@{DB.get('support_user', DEFAULT_SUPPORT_USER)}</code>")
+                return
+
+            if text.startswith("🖼 Photo:"):
+                cfg["banner_on"] = not cfg.get("banner_on", True)
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"🖼 <b>Banner Photo ab {'ON 🟢' if cfg['banner_on'] else 'OFF 🔴'} hai!</b>", admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text.startswith("💬 Niche Text:"):
+                cfg["note_on"] = not cfg.get("note_on", True)
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"💬 <b>Niche Wala Message ab {'ON 🟢' if cfg['note_on'] else 'OFF 🔴'} hai!</b>", admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text.startswith("🔒 Bot Lock:"):
+                cfg["maint_mode"] = not cfg.get("maint_mode", False)
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"🔒 <b>Bot Lock ab {'ON 🔴' if cfg['maint_mode'] else 'OFF 🟢'} hai!</b>", admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text == "🎨 Photo Badle":
+                u["step"] = "adm_photo"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "🎨 <b>NAYI BANNER PHOTO BHEJEIN:</b>")
+                return
+
+            if text == "👁 Preview Dekhe":
+                sample_ch = cfg.get("active_channels") or cfg.get("down_channels") or [{"name": "Sample", "link": "https://t.me/telegram"}]
+                await send_gate_card(MASTER_BOT_TOKEN, cid, u, cfg, sample_ch, "\n\n👁 <i>(ADMIN PREVIEW)</i>")
+                return
+
+            if text == "📝 Main Text Badle":
+                u["step"] = "adm_btext"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "📝 <b>NAYA MAIN MESSAGE LIKH KAR BHEJEIN:</b>")
+                return
+
+            if text == "💬 Niche Wala Text":
+                u["step"] = "adm_ntext"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "💬 <b>NAYA NICHE WALA MESSAGE LIKH KAR BHEJEIN:</b>")
+                return
+
+            if text == "🔘 Join Button Name":
+                u["step"] = "adm_jbtn"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"🔘 <b>JOIN BUTTON KA NAYA NAAM BHEJEIN:</b>\nAbhi hai: <code>{cfg.get('join_btn_text', '👥 Join')}</code>")
+                return
+
+            if text == "✅ Continue Name":
+                u["step"] = "adm_cbtn"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>CONTINUE BUTTON KA NAYA NAAM BHEJEIN:</b>\nAbhi hai: <code>{cfg.get('cont_btn_text', '✅ Continue')}</code>")
+                return
+
+            if text.startswith("🟢 Main Channels"):
+                t, k = channel_mgr_ui(cfg, "active")
+                await send_msg(MASTER_BOT_TOKEN, cid, t, k)
+                return
+
+            if text.startswith("🔴 Backup Channels"):
+                t, k = channel_mgr_ui(cfg, "down")
+                await send_msg(MASTER_BOT_TOKEN, cid, t, k)
+                return
+
+            if text.startswith("📐 1 Line Me:"):
+                kb = {"keyboard": [[{"text": "1️⃣ 1 Button / Line"}, {"text": "2️⃣ 2 Buttons / Line"}, {"text": "3️⃣ 3 Buttons / Line"}], [{"text": "⬅️ Wapas Settings Me Jaye"}]], "resize_keyboard": True}
+                await send_msg(MASTER_BOT_TOKEN, cid, "📐 <b>1 LINE ME KITNE JOIN BUTTON RAKHNE HAIN?</b>", kb)
+                return
+
+            if text in ("1️⃣ 1 Button / Line", "2️⃣ 2 Buttons / Line", "3️⃣ 3 Buttons / Line"):
+                cfg["btn_cols"] = int(text[0])
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Set Ho Gaya: 1 Line Me {cfg['btn_cols']} Button!</b>", admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text == "💰 Bonus & Refer Set":
+                u["step"] = "adm_rates"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "💰 <b>IS FORMAT ME 4 NUMBER BHEJEIN:</b>\n<code>SignupBonus | DailyBonus | ReferBonus | MinWithdraw</code>\nExample: <code>10 | 15 | 20 | 100</code>")
+                return
+
+            if text == "🔗 How To Earn Link":
+                u["step"] = "adm_hlink"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, f"🔗 <b>NAYA HOW TO EARN LINK BHEJEIN:</b>\nAbhi hai: <code>{cfg['how_link']}</code>")
+                return
+
+            if text == "📊 Total Users & Report":
+                await send_msg(MASTER_BOT_TOKEN, cid, build_stats_report(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT"), admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text == "👤 User Ban / Balance":
+                await send_msg(MASTER_BOT_TOKEN, cid, "👤 <b>USER BLOCK / BALANCE CONTROL</b>\nNiche se option chunein:", user_mgr_bottom_kb())
+                return
+
+            if text == "🚫 User Block Kare":
+                u["step"] = "adm_uban"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "🆔 <b>JIS USER KO BLOCK KARNA HAI USKI ID BHEJEIN:</b>")
+                return
+
+            if text == "✅ User Unblock Kare":
+                u["step"] = "adm_uunban"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "🆔 <b>JIS USER KO UNBLOCK KARNA HAI USKI ID BHEJEIN:</b>")
+                return
+
+            if text == "➕ Balance Jode":
+                u["step"] = "adm_uaddbal"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "💰 <b>FORMAT:</b> <code>UserID | Amount</code>")
+                return
+
+            if text == "➖ Balance Kate":
+                u["step"] = "adm_ucutbal"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "💰 <b>FORMAT:</b> <code>UserID | Amount</code>")
+                return
+
+            if text == "🔄 Sabka Balance Zero Kare":
+                for uo in DB["master_users"].values():
+                    uo["bal"] = 0.0
+                    uo["last_bonus"] = ""
+                    uo["last_code"] = ""
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "🔄 <b>Sabhi Users Ka Balance Zero Kar Diya Gaya Hai!</b>", admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text == "🎟 Gift Code Dale":
+                u["step"] = "adm_stock"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "🎟 <b>GIFT CODES BHEJEIN:</b>")
+                return
+
+            if text == "📢 Sabko Msg Bheje":
+                u["step"] = "adm_bcast"
+                save_db()
+                await send_msg(MASTER_BOT_TOKEN, cid, "📢 <b>JO MESSAGE SABHI USERS KO BHEJNA HAI WO LIKHEIN:</b>")
+                return
+
+            if text == "📖 Bot Kaise Chalaye":
+                await send_msg(MASTER_BOT_TOKEN, cid, bot_use_guide_text(master_uname), admin_bottom_kb(cfg, is_master=True))
+                return
+
+            if text == "👨‍💻 Admin Se Baat Kare":
+                sup = DB.get("support_user", DEFAULT_SUPPORT_USER).lstrip("@")
+                await send_msg(MASTER_BOT_TOKEN, cid, f"👨‍💻 <b>ADMIN SUPPORT:</b> @{sup}", {"inline_keyboard": [[{"text": f"💬 MESSAGE @{sup}", "url": f"https://t.me/{sup}", "style": "success"}]]})
+                return
+
+            # Text Step Handlers
             if step == "mstr_setsup":
                 DB["support_user"] = text.lstrip("@").strip()
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Connect Admin Username Updated:</b> <code>@{DB['support_user']}</code>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Support Username Badal Gaya:</b> <code>@{DB['support_user']}</code>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_uban":
                 u["step"] = None
-                tid = text.strip()
-                if tid in DB["master_users"]:
-                    DB["master_users"][tid]["banned"] = True
+                if text in DB["master_users"]:
+                    DB["master_users"][text]["banned"] = True
                     save_db()
-                    await send_msg(MASTER_BOT_TOKEN, cid, f"🚫 <b>User <code>{tid}</code> Banned!</b>")
+                    await send_msg(MASTER_BOT_TOKEN, cid, f"🚫 <b>User <code>{text}</code> Block Ho Gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 else:
-                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ User ID not found!")
+                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Ye User ID bot me nahi mili!", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_uunban":
                 u["step"] = None
-                tid = text.strip()
-                if tid in DB["master_users"]:
-                    DB["master_users"][tid]["banned"] = False
+                if text in DB["master_users"]:
+                    DB["master_users"][text]["banned"] = False
                     save_db()
-                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>User <code>{tid}</code> Unbanned!</b>")
+                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>User <code>{text}</code> Unblock Ho Gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 else:
-                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ User ID not found!")
+                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Ye User ID bot me nahi mili!", admin_bottom_kb(cfg, is_master=True))
                 return
             if step in ("adm_uaddbal", "adm_ucutbal"):
                 is_add = (step == "adm_uaddbal")
@@ -1334,25 +1487,23 @@ async def process_master_update(upd, master_uname):
                         else:
                             DB["master_users"][parts[0]]["bal"] = max(0.0, DB["master_users"][parts[0]]["bal"] - amt)
                         save_db()
-                        await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Updated Balance for <code>{parts[0]}</code>:</b> <code>{cfg['currency']}{DB['master_users'][parts[0]]['bal']:.2f}</code>")
+                        await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Naya Balance:</b> <code>{cfg['currency']}{DB['master_users'][parts[0]]['bal']:.2f}</code>", admin_bottom_kb(cfg, is_master=True))
                     except ValueError:
-                        await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Invalid amount!")
+                        await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Galat amount!", admin_bottom_kb(cfg, is_master=True))
                 else:
-                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Format: <code>UserID | Amount</code>")
+                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Format: <code>UserID | Amount</code>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_jbtn":
                 cfg["join_btn_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Join Button Text Updated:</b> <code>{cfg['join_btn_text']}</code>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Join Button Name Badal Gaya:</b> <code>{text}</code>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_cbtn":
                 cfg["cont_btn_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Continue Button Text Updated:</b> <code>{cfg['cont_btn_text']}</code>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Continue Button Name Badal Gaya:</b> <code>{text}</code>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_wait_ch_link":
                 pch = u.get("pending_ch")
@@ -1364,30 +1515,27 @@ async def process_master_update(upd, master_uname):
                     u["step"] = None
                     save_db()
                     t, k = channel_mgr_ui(cfg, mode)
-                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
+                    await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Add Ho Gaya!</b>\n\n{t}", k)
                 else:
-                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ <b>Valid Invite Link bhejein</b> (jo <code>https://t.me/...</code> se shuru ho):")
+                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ <b>Sahi Join Link bhejein:</b>")
                 return
             if step == "adm_btext":
                 cfg["banner_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Banner Text Updated!</b>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, "✅ <b>Main Text Badal Gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_ntext":
                 cfg["note_text"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Bottom Text Updated!</b>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, "✅ <b>Niche Wala Text Badal Gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_hlink":
                 cfg["how_link"] = text
                 u["step"] = None
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Link Updated!</b>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, "✅ <b>Link Badal Gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_rates":
                 u["step"] = None
@@ -1401,8 +1549,7 @@ async def process_master_update(upd, master_uname):
                         save_db()
                     except ValueError:
                         pass
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Rates &amp; Bonus Updated!</b>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, "✅ <b>Bonus aur Refer Rates Set Ho Gaye!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step in ("adm_add_active", "adm_add_down"):
                 u["step"] = None
@@ -1413,22 +1560,19 @@ async def process_master_update(upd, master_uname):
                     try:
                         cfg.setdefault(key, []).append({"name": parts[0], "id": int(parts[1]), "link": parts[2]})
                         save_db()
+                        t, k = channel_mgr_ui(cfg, mode)
+                        await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Add Ho Gaya!</b>\n\n{t}", k)
                     except Exception as e:
                         await send_msg(MASTER_BOT_TOKEN, cid, f"❌ <b>Error:</b> <code>{e}</code>")
-                        return
                 else:
-                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Channel ka koi <b>post forward</b> karein ya manual format bhejein:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
-                    return
-                t, k = channel_mgr_ui(cfg, mode)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>Channel Added!</b>\n\n{t}", k)
+                    await send_msg(MASTER_BOT_TOKEN, cid, "⚠️ Channel ka koi <b>post forward</b> karein ya is format me bhejein:\n<code>Channel Name | -1001234567890 | https://t.me/+xxxx</code>")
                 return
             if step == "adm_stock":
                 u["step"] = None
                 codes = [x.strip() for x in text.split() if x.strip()]
                 DB["master_stock"].extend(codes)
                 save_db()
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ Added <b>{len(codes)}</b> codes!\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, f"✅ <b>{len(codes)} Gift Codes Add Ho Gaye!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "adm_bcast":
                 u["step"] = None
@@ -1438,8 +1582,7 @@ async def process_master_update(upd, master_uname):
                     if r.get("ok"):
                         sent += 1
                     await asyncio.sleep(0.05)
-                t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"📢 <b>Broadcast Sent to {sent} Users!</b>\n\n{t}", k)
+                await send_msg(MASTER_BOT_TOKEN, cid, f"📢 <b>Message {sent} Users Ko Bhej Diya Gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
             if step == "mstr_gbcast":
                 u["step"] = None
@@ -1452,7 +1595,7 @@ async def process_master_update(upd, master_uname):
                         if r.get("ok"):
                             total_sent += 1
                         await asyncio.sleep(0.04)
-                await send_msg(MASTER_BOT_TOKEN, cid, f"📢 <b>Global Broadcast Sent to {total_sent} Users across all {len(DB['clones'])} Client Bots!</b>")
+                await send_msg(MASTER_BOT_TOKEN, cid, f"📢 <b>Sabhi {len(DB['clones'])} Client Bots ke {total_sent} Users ko message bhej diya gaya!</b>", admin_bottom_kb(cfg, is_master=True))
                 return
 
         if text.startswith("/start"):
@@ -1580,14 +1723,9 @@ async def process_master_update(upd, master_uname):
                 clone_id = tok.split(":")[0]
                 if clone_id not in DB["clones"]:
                     DB["clones"][clone_id] = {
-                        "token": tok,
-                        "username": uname,
-                        "admin_id": int(adm),
-                        "owner_uid": uid,
-                        "active": True,
-                        "config": merge_cfg({}),
-                        "users": {},
-                        "stock": []
+                        "token": tok, "username": uname, "admin_id": int(adm),
+                        "owner_uid": uid, "active": True,
+                        "config": merge_cfg({}), "users": {}, "stock": []
                     }
                 else:
                     DB["clones"][clone_id]["token"] = tok
@@ -1606,9 +1744,9 @@ async def process_master_update(upd, master_uname):
                     f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
                     f"🤖 <b>Bot:</b> @{uname}\n"
                     f"🆔 <b>Admin ID:</b> <code>{adm}</code>\n\n"
-                    f"👉 Ab niche button se apna bot khol kar <b>/start</b> dabayein—seedhe <b>VIP Control Studio</b> khul jayega!"
+                    f"👉 Ab niche button se apna bot khol kar <b>/start</b> dabayein—niche keyboard me aapke saare simple settings buttons khul jayenge!"
                 )
-                await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": done_txt, "parse_mode": "HTML", "reply_markup": {"inline_keyboard": [[{"text": f"🚀 OPEN @{uname} VIP PANEL", "url": f"https://t.me/{uname}", "style": "success"}]]}})
+                await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": done_txt, "parse_mode": "HTML", "reply_markup": {"inline_keyboard": [[{"text": f"🚀 OPEN @{uname} SETTINGS", "url": f"https://t.me/{uname}", "style": "success"}]]}})
                 return
 
         if uid != MASTER_ADMIN_ID:
@@ -1629,80 +1767,7 @@ async def process_master_update(upd, master_uname):
                 asyncio.create_task(send_msg(MASTER_BOT_TOKEN, int(t_uid), f"❌ <b>Your Withdrawal of {cur}{amt:.2f} was Rejected.</b>\n💰 Amount refunded to your balance!"))
             return
 
-        if data == "adm_home":
-            u["step"] = None
-            save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "mstr_backup_now":
-            ok, info = await push_backup_to_dm()
-            await send_msg(MASTER_BOT_TOKEN, cid, f"{'✅' if ok else '❌'} <b>{info}</b>")
-        elif data == "mstr_restore_now":
-            ok, info = await restore_db_from_dm()
-            await send_msg(MASTER_BOT_TOKEN, cid, f"{'✅' if ok else '❌'} <b>{info}</b>")
-        elif data == "adm_bot_use":
-            kb = {"inline_keyboard": [[{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}]]}
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": bot_use_guide_text(master_uname), "parse_mode": "HTML", "reply_markup": kb})
-        elif data == "adm_stats":
-            kb = {"inline_keyboard": [[{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}]]}
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": build_stats_report(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT"), "parse_mode": "HTML", "reply_markup": kb})
-        elif data == "mstr_setsup":
-            u["step"] = "mstr_setsup"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"👨‍💻 <b>SEND NEW SUPPORT / ADMIN USERNAME:</b>\n\nCurrent: <code>@{DB.get('support_user', DEFAULT_SUPPORT_USER)}</code>\nExample: <code>Amit_tricks</code>", "parse_mode": "HTML"})
-        elif data == "adm_tog_banner":
-            cfg["banner_on"] = not cfg.get("banner_on", True)
-            save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_tog_note":
-            cfg["note_on"] = not cfg.get("note_on", True)
-            save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_tog_maint":
-            cfg["maint_mode"] = not cfg.get("maint_mode", False)
-            save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_preview":
-            sample_ch = cfg.get("active_channels") or cfg.get("down_channels") or [{"name": "Sample", "link": "https://t.me/telegram"}]
-            await send_gate_card(MASTER_BOT_TOKEN, cid, u, cfg, sample_ch, "\n\n👁 <i>(ADMIN LIVE PREVIEW)</i>")
-        elif data == "adm_usrmgr":
-            t, k = user_mgr_ui()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_resetall":
-            for uo in DB["master_users"].values():
-                uo["bal"] = 0.0
-                uo["last_bonus"] = ""
-                uo["last_code"] = ""
-            save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"🔄 <b>All Master User Balances &amp; Daily Claims Reset!</b>\n\n{t}", "parse_mode": "HTML", "reply_markup": k})
-        elif data in ("adm_uban", "adm_uunban"):
-            u["step"] = data
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🆔 <b>SEND USER NUMERIC ID:</b>", "parse_mode": "HTML"})
-        elif data in ("adm_uaddbal", "adm_ucutbal"):
-            u["step"] = data
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "💰 <b>SEND IN FORMAT:</b>\n<code>UserID | Amount</code>\nExample: <code>123456789 | 50</code>", "parse_mode": "HTML"})
-        elif data == "adm_jbtn":
-            u["step"] = "adm_jbtn"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"🔘 <b>SEND NEW JOIN BUTTON TEXT:</b>\n\nCurrent: <code>{cfg.get('join_btn_text', '👥 Join')}</code>", "parse_mode": "HTML"})
-        elif data == "adm_cbtn":
-            u["step"] = "adm_cbtn"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"✅ <b>SEND NEW CONTINUE BUTTON TEXT:</b>\n\nCurrent: <code>{cfg.get('cont_btn_text', '✅ Continue')}</code>", "parse_mode": "HTML"})
-        elif data == "mstr_genkey":
-            new_k = generate_secret_key()
-            kb = {"inline_keyboard": [[{"text": "⬅️ BACK TO ADMIN", "callback_data": "adm_home", "style": "primary"}]]}
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"🔑 <b>CLIENT SECRET CODE WORD:</b>\n\n<code>{new_k}</code>\n\n<i>Is code ko client ko bhej dein—wo bot me ye code dalega to uske samne Add Bot Token aur Set Admin ID ke option khul jayenge.</i>", "parse_mode": "HTML", "reply_markup": kb})
-        elif data == "mstr_clones":
-            t, k = master_clones_ui()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data.startswith("mstr_ctog_"):
+        if data.startswith("mstr_ctog_"):
             kid = data.split("_")[-1]
             if kid in DB["clones"]:
                 cur_st = DB["clones"][kid].get("active", True)
@@ -1725,62 +1790,15 @@ async def process_master_update(upd, master_uname):
         elif data == "mstr_gbcast":
             u["step"] = "mstr_gbcast"
             save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📢 <b>SEND GLOBAL BROADCAST MESSAGE:</b>\n\n<i>(Yeh sabhi client bots ke sabhi users ko jayega)</i>", "parse_mode": "HTML"})
-        elif data == "adm_cols_menu":
-            cur_c = int(cfg.get("btn_cols", 2))
-            k = {"inline_keyboard": [[
-                {"text": f"{'✅ ' if cur_c==1 else ''}1 / Line", "callback_data": "adm_setcol_1", "style": "primary"},
-                {"text": f"{'✅ ' if cur_c==2 else ''}2 / Line", "callback_data": "adm_setcol_2", "style": "success"},
-                {"text": f"{'✅ ' if cur_c==3 else ''}3 / Line", "callback_data": "adm_setcol_3", "style": "primary"}
-            ], [{"text": "⬅️ BACK", "callback_data": "adm_home", "style": "danger"}]]}
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📐 <b>1 LINE ME KITNE JOIN BUTTON RAKHNE HAIN?</b>", "parse_mode": "HTML", "reply_markup": k})
-        elif data.startswith("adm_setcol_"):
-            cfg["btn_cols"] = int(data.split("_")[-1])
-            save_db()
-            t, k = admin_dashboard_ui(cfg, DB["master_users"], DB["master_stock"], "MASTER BOT", is_master=True)
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": f"✅ <b>Updated!</b>\n\n{t}", "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_photo":
-            u["step"] = "adm_photo"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🎨 <b>SEND NEW BANNER PHOTO NOW:</b>", "parse_mode": "HTML"})
-        elif data == "adm_btext":
-            u["step"] = "adm_btext"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📝 <b>SEND NEW BANNER TEXT:</b>", "parse_mode": "HTML"})
-        elif data == "adm_ntext":
-            u["step"] = "adm_ntext"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "💬 <b>SEND NEW BOTTOM NOTE TEXT:</b>", "parse_mode": "HTML"})
-        elif data == "adm_hlink":
-            u["step"] = "adm_hlink"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔗 <b>SEND NEW HOW TO EARN LINK:</b>", "parse_mode": "HTML"})
-        elif data == "adm_rates":
-            u["step"] = "adm_rates"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "💰 <b>SEND 4 VALUES IN THIS FORMAT:</b>\n\n<code>SignupBonus | DailyBonus | ReferBonus | MinWithdraw</code>\nExample:\n<code>10 | 15 | 20 | 100</code>", "parse_mode": "HTML"})
-        elif data == "adm_stock":
-            u["step"] = "adm_stock"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🎟 <b>SEND GIFT CODES:</b>", "parse_mode": "HTML"})
-        elif data == "adm_bcast":
-            u["step"] = "adm_bcast"
-            save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📢 <b>SEND BROADCAST MESSAGE:</b>", "parse_mode": "HTML"})
-        elif data == "adm_act_list":
-            t, k = channel_mgr_ui(cfg, "active")
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
-        elif data == "adm_dwn_list":
-            t, k = channel_mgr_ui(cfg, "down")
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "parse_mode": "HTML", "reply_markup": k})
+            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "📢 <b>JO MESSAGE SABHI CLIENT BOTS KE USERS KO BHEJNA HAI WO LIKHEIN:</b>", "parse_mode": "HTML"})
         elif data == "adm_add_active":
             u["step"] = "adm_add_active"
             save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>ADD ACTIVE CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
+            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🟢 <b>NAYA MAIN CHANNEL ADD KARE</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
         elif data == "adm_add_down":
             u["step"] = "adm_add_down"
             save_db()
-            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>ADD DOWN CHANNEL</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
+            await tg_api(MASTER_BOT_TOKEN, "editMessageText", {"chat_id": cid, "message_id": mid, "text": "🔴 <b>NAYA BACKUP CHANNEL ADD KARE</b>\n\n1️⃣ Apne channel se koi bhi ek <b>post yahan forward</b> kar dein (Bot ID aur Name apne aap utha lega)!\n\n<i>(Ya manual format: <code>Name | -100xxxx | https://t.me/+xxxx</code>)</i>", "parse_mode": "HTML"})
         elif data.startswith("adm_mv_"):
             _, _, mode, idx_s = data.split("_")
             idx = int(idx_s)
