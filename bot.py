@@ -1,3 +1,4 @@
+
 import os, json, time, random, string, asyncio
 from datetime import datetime, timezone, timedelta
 from aiohttp import web, ClientSession, FormData
@@ -35,12 +36,12 @@ DEFAULT_PREMIUM_BUTTONS = [
 ]
 
 DEFAULT_PREMIUM_CAPTION = (
-    "🤖<b>Bot Start Karo!!🚀🎁</b>\n\n"
-    "🎁<b>DM FIRST — ₹50 Ke 5 Codes</b>\n\n"
-    "🎁<b>VEER GAME — ₹97 Ke 5 Codes</b>\n\n"
-    "🎁<b>SHREE WIN — ₹200 Ke 5 Codes</b>\n\n"
-    "🎁<b>91 Club — ₹300 Ke 5 Codes</b>\n\n"
-    "🎁<b>Get Free Codes, Reward Codes &amp; Latest Promo Codes — Start the Bot Now!🚀🔥</b>"
+    '🤖<a href="https://www.91apph.com/#/register?invitationCode=643174577527"><b>Bot Start Karo!!🚀🎁</b></a>\n\n'
+    '🎁<a href="https://dmfirst5.com/#/register?invitationCode=85731966895"><b>DM FIRST — ₹50 Ke 5 Codes</b></a>\n\n'
+    '🎁<a href="https://www.veergame15.com/#/register?invitationCode=78935638658"><b>VEER GAME — ₹97 Ke 5 Codes</b></a>\n\n'
+    '🎁<a href="https://www.shreewin14.com/#/register?invitationCode=63468115398"><b>SHREE WIN — ₹200 Ke 5 Codes</b></a>\n\n'
+    '🎁<a href="https://www.91apph.com/#/register?invitationCode=643174577527"><b>91 Club — ₹300 Ke 5 Codes</b></a>\n\n'
+    '🎁<a href="https://t.me/+25wehwsKm4RlNTU1"><b>Get Free Codes, Reward Codes &amp; Latest Promo Codes — Start the Bot Now!🚀🔥</b></a>'
 )
 
 DEFAULT_BOT_CFG = {
@@ -669,7 +670,9 @@ async def handle_common_update(token, cfg, users, stock, uname, adm_set, is_mast
             if text == "🎨 Photo Badle":
                 u["step"] = "adm_photo"; save_db(); await send_msg(token, cid, "🎨 <b>NAYI BANNER PHOTO BHEJEIN:</b>"); return
             if text == "👁 Preview Dekhe":
-                if cfg.get("premium_on", False): await send_premium_post(token, cid, cfg, get_pm_buttons(cfg)[0]["key"])
+                if cfg.get("premium_on", False):
+                    await send_msg(token, cid, "👁 <b>(PREVIEW MODE — 6 Colorful Buttons Ready!)</b>", premium_reply_kb(cfg))
+                    await send_premium_post(token, cid, cfg, get_pm_buttons(cfg)[0]["key"])
                 else:
                     sample_ch = cfg.get("active_channels") or cfg.get("down_channels") or [{"name": "Sample", "link": "https://t.me/telegram"}]
                     await send_gate_card(token, cid, u, cfg, sample_ch, "\n\n👁 <i>(ADMIN PREVIEW)</i>")
@@ -841,7 +844,7 @@ async def handle_common_update(token, cfg, users, stock, uname, adm_set, is_mast
             await send_msg(token, cid, "🖼 <b>Premium Bot ke liye nayi Banner Photo bhejein:</b>")
         elif data == "pm_cap":
             u["step"] = "pm_cap"; save_db()
-            await send_msg(token, cid, "📝 <b>Premium Bot ka naya Caption text bhejein:</b>")
+            await send_msg(token, cid, "📝 <b>Premium Bot ka naya Caption text bhejein (Blue clickable link ke liye HTML &lt;a href=&quot;...&quot;&gt; use karein):</b>")
         elif data == "pm_claim_txt":
             u["step"] = "pm_claim_txt"; save_db()
             await send_msg(token, cid, "🎯 <b>Claim Button ka naya naam bhejein:</b>\nExample: <code>🎁 Claim code</code>")
@@ -856,6 +859,7 @@ async def handle_common_update(token, cfg, users, stock, uname, adm_set, is_mast
                 "<b>Example:</b>\n<code>91club | 91 Club VIP 🎁 | https://91club.com | danger</code>"
             )
         elif data == "pm_prev":
+            await send_msg(token, cid, "👁 <b>(PREVIEW MODE — 6 Colorful Buttons Ready!)</b>", premium_reply_kb(cfg))
             await send_premium_post(token, cid, cfg, get_pm_buttons(cfg)[0]["key"])
         elif data == "adm_add_active":
             u["step"] = "adm_add_active"; save_db()
@@ -922,4 +926,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-
