@@ -1,4 +1,3 @@
-
 import os, json, time, random, string, asyncio
 from datetime import datetime, timezone, timedelta
 from aiohttp import web, ClientSession, FormData
@@ -598,20 +597,32 @@ async def handle_common_update(token, cfg, users, stock, uname, adm_set, is_mast
                 pt, pk = premium_setup_ui(cfg)
                 await send_msg(token, cid, f"{CE['check']} <b>Premium Photo Set Ho Gayi!</b>\n\n{pt}", pk); return
 
-        if uid in adm_set and step in ("adm_add_active", "adm_add_down"):
+        # --- DIRECT FORWARD PE CHANNEL AUTO-ADD (BINA BUTTON DABAYE) ---
+        if uid in adm_set:
             f_id, f_title, f_uname = extract_forwarded_channel(msg)
             if f_id:
-                mode = "active" if step == "adm_add_active" else "down"
-                if f_uname:
-                    key = "active_channels" if mode == "active" else "down_channels"
-                    cfg.setdefault(key, []).append({"name": f_title, "id": int(f_id), "link": f"https://t.me/{f_uname}"})
-                    u["step"] = None; save_db()
+                mode = "down" if step == "adm_add_down" else "active"
+                key = "down_channels" if mode == "down" else "active_channels"
+                ch_list = cfg.setdefault(key, [])
+
+                if any(int(c.get("id", 0)) == int(f_id) for c in ch_list):
+                    u["step"] = None
+                    save_db()
                     t, k = channel_mgr_ui(cfg, mode)
-                    await send_msg(token, cid, f"{CE['check']} <b>Channel Added!</b>\n\n{t}", k)
+                    await send_msg(token, cid, f"⚠️ <b>Ye channel pehle se add hai:</b> {f_title}\n\n{t}", k)
+                    return
+
+                if f_uname:
+                    ch_list.append({"name": f_title, "id": int(f_id), "link": f"https://t.me/{f_uname}"})
+                    u["step"] = None
+                    save_db()
+                    t, k = channel_mgr_ui(cfg, mode)
+                    await send_msg(token, cid, f"{CE['check']} <b>Channel Direct Add Ho Gaya!</b>\n📌 {f_title} (<code>{f_id}</code>)\n\n{t}", k)
                 else:
                     u["pending_ch"] = {"mode": mode, "id": int(f_id), "name": f_title}
-                    u["step"] = "adm_wait_ch_link"; save_db()
-                    await send_msg(token, cid, f"{CE['check']} <b>{f_title}</b> (<code>{f_id}</code>)\n\n🔗 <b>Ab Join Link bhejein:</b>")
+                    u["step"] = "adm_wait_ch_link"
+                    save_db()
+                    await send_msg(token, cid, f"{CE['check']} <b>{f_title}</b> (<code>{f_id}</code>)\n\n🔗 <b>Ye private channel hai — ab iska Join Link bhejein:</b>")
                 return
 
         if "text" not in msg: return
@@ -926,3 +937,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
