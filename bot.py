@@ -66,9 +66,11 @@ DEFAULT_BOT_CFG = {
     "btn_cols": 2,
     "active_channels": [],
     "down_channels": [],
+    # --- ALAG PREMIUM POST SYSTEM ---
     "premium_on": False,
     "premium_img": "",
     "premium_caption": DEFAULT_PREMIUM_CAPTION,
+    "premium_master_url": "https://t.me/+25wehwsKm4RlNTU1",
     "pm_claim_txt": "🎁 Claim code",
     "premium_buttons": DEFAULT_PREMIUM_BUTTONS
 }
@@ -165,21 +167,29 @@ async def delete_msg(token, cid, mid):
         await tg_api(token, "deleteMessage", {"chat_id": cid, "message_id": int(mid)})
 
 def extract_html_with_custom_emojis(msg):
-    text = msg.get("text", "")
-    entities = msg.get("entities", [])
+    text = msg.get("text") or msg.get("caption") or ""
+    entities = msg.get("entities") or msg.get("caption_entities") or []
     if not text or not entities:
         return text
     utf16_bytes = text.encode("utf-16-le")
-    ce_ents = [e for e in entities if e.get("type") == "custom_emoji" and e.get("custom_emoji_id")]
-    if not ce_ents:
+    supported = [e for e in entities if e.get("type") in ("custom_emoji", "text_link", "bold")]
+    if not supported:
         return text
-    ce_ents.sort(key=lambda x: x["offset"], reverse=True)
-    for ent in ce_ents:
+    supported.sort(key=lambda x: x["offset"], reverse=True)
+    for ent in supported:
         start_b = ent["offset"] * 2
         end_b = (ent["offset"] + ent["length"]) * 2
-        emoji_char = utf16_bytes[start_b:end_b].decode("utf-16-le", errors="ignore")
-        tag = f'<tg-emoji emoji-id="{ent["custom_emoji_id"]}">{emoji_char}</tg-emoji>'.encode("utf-16-le")
-        utf16_bytes = utf16_bytes[:start_b] + tag + utf16_bytes[end_b:]
+        chunk = utf16_bytes[start_b:end_b].decode("utf-16-le", errors="ignore")
+        etype = ent.get("type")
+        if etype == "custom_emoji" and ent.get("custom_emoji_id"):
+            tag = f'<tg-emoji emoji-id="{ent["custom_emoji_id"]}">{chunk}</tg-emoji>'
+        elif etype == "text_link" and ent.get("url"):
+            tag = f'<a href="{ent["url"]}">{chunk}</a>'
+        elif etype == "bold":
+            tag = f"<b>{chunk}</b>"
+        else:
+            continue
+        utf16_bytes = utf16_bytes[:start_b] + tag.encode("utf-16-le") + utf16_bytes[end_b:]
     return utf16_bytes.decode("utf-16-le", errors="ignore")
 
 def extract_forwarded_channel(msg):
@@ -345,7 +355,7 @@ def builder_setup_ui(uid):
     return txt, {"inline_keyboard": rows}
 
 # ==============================================================================
-# PREMIUM BOT (DYNAMIC IMAGE, CAPTION, CLAIM BTN & 6 COLORFUL BUTTONS)
+# ALAG PREMIUM POST SYSTEM (DYNAMIC IMAGE, CAPTION, MASTER URL & 6 BUTTONS)
 # ==============================================================================
 def get_pm_buttons(cfg):
     btns = cfg.get("premium_buttons")
@@ -374,10 +384,10 @@ def find_pm_btn_by_text(cfg, txt):
 def claim_inline_kb(url, btn_text="🎁 Claim code"):
     return {"inline_keyboard": [[{"text": btn_text, "url": url, "style": "success"}]]}
 
-async def send_premium_post(token, cid, cfg, gkey="91club"):
+async def send_premium_post(token, cid, cfg, gkey=None):
     btns = get_pm_buttons(cfg)
-    target = next((b for b in btns if b["key"] == gkey), btns[0])
-    url = target.get("url", "https://t.me/")
+    # Alag master link use hoga (blank ho to 1st button ka link)
+    url = cfg.get("premium_master_url") or btns[0].get("url", "https://t.me/")
     cap = cfg.get("premium_caption") or DEFAULT_PREMIUM_CAPTION
     photo = cfg.get("premium_img") or cfg.get("banner_img")
     kb = claim_inline_kb(url, cfg.get("pm_claim_txt", "🎁 Claim code"))
@@ -388,7 +398,8 @@ async def send_premium_post(token, cid, cfg, gkey="91club"):
 
 def premium_setup_ui(cfg):
     p_st = "ON 🟢" if cfg.get("premium_on", False) else "OFF 🔴"
-    img_st = "SET ✅" if cfg.get("premium_img") else "Banner Img Use Hogi"
+    img_st = "SET ✅" if cfg.get("premium_img") else "Not Set"
+    m_url = cfg.get("premium_master_url", "Not Set")
     btns = get_pm_buttons(cfg)
     style_icon = {"primary": "🟦", "danger": "🟥", "success": "🟩"}
     b_str = "\n".join([
@@ -396,17 +407,18 @@ def premium_setup_ui(cfg):
         for b in btns
     ])
     txt = (
-        f"{CE['crown']} <b>PREMIUM BOT SETUP (FULL EDITABLE)</b>\n"
+        f"{CE['crown']} <b>ALAG PREMIUM POST SYSTEM</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"🔘 <b>Mode:</b> <code>{p_st}</code> | 🖼 <b>Photo:</b> <code>{img_st}</code>\n"
+        f"🔗 <b>Claim Link:</b> <code>{m_url}</code>\n"
         f"🎯 <b>Claim Btn:</b> <code>{cfg.get('pm_claim_txt', '🎁 Claim code')}</code>\n\n"
-        f"🎨 <b>Colorful Buttons ({len(btns)}):</b>\n{b_str}"
+        f"🎨 <b>6 Colorful Buttons:</b>\n{b_str}"
     )
     kb = {
         "inline_keyboard": [
             [{"text": "🖼 SET PHOTO", "callback_data": "pm_photo", "style": "primary"}, {"text": "📝 SET CAPTION", "callback_data": "pm_cap", "style": "primary"}],
-            [{"text": "🎨 EDIT BUTTON (NAME/LINK/COLOR)", "callback_data": "pm_edit_btn", "style": "success"}],
-            [{"text": "🎯 CLAIM BTN NAME", "callback_data": "pm_claim_txt", "style": "primary"}, {"text": "👁 PREVIEW POST", "callback_data": "pm_prev", "style": "success"}]
+            [{"text": "🔗 CHANGE CLAIM LINK", "callback_data": "pm_master_url", "style": "success"}, {"text": "🎯 CLAIM BTN NAME", "callback_data": "pm_claim_txt", "style": "primary"}],
+            [{"text": "🎨 EDIT 6 BUTTONS", "callback_data": "pm_edit_btn", "style": "danger"}, {"text": "👁 PREVIEW POST", "callback_data": "pm_prev", "style": "success"}]
         ]
     }
     return txt, kb
@@ -731,6 +743,10 @@ async def handle_common_update(token, cfg, users, stock, uname, adm_set, is_mast
                 cfg["premium_caption"] = rich_html; u["step"] = None; save_db()
                 pt, pk = premium_setup_ui(cfg)
                 await send_msg(token, cid, f"{CE['check']} <b>Premium Caption Updated!</b>\n\n{pt}", pk); return
+            if step == "pm_master_url":
+                cfg["premium_master_url"] = text.strip(); u["step"] = None; save_db()
+                pt, pk = premium_setup_ui(cfg)
+                await send_msg(token, cid, f"{CE['check']} <b>Master Claim Link Updated!</b>\n\n{pt}", pk); return
             if step == "pm_claim_txt":
                 cfg["pm_claim_txt"] = text; u["step"] = None; save_db()
                 pt, pk = premium_setup_ui(cfg)
@@ -855,7 +871,10 @@ async def handle_common_update(token, cfg, users, stock, uname, adm_set, is_mast
             await send_msg(token, cid, "🖼 <b>Premium Bot ke liye nayi Banner Photo bhejein:</b>")
         elif data == "pm_cap":
             u["step"] = "pm_cap"; save_db()
-            await send_msg(token, cid, "📝 <b>Premium Bot ka naya Caption text bhejein (Blue clickable link ke liye HTML &lt;a href=&quot;...&quot;&gt; use karein):</b>")
+            await send_msg(token, cid, "📝 <b>Premium Bot ka naya Caption text bhejein:</b>\n<i>(Telegram hyperlink text_link, bold, custom emoji ya HTML &lt;a href=&quot;...&quot;&gt; sab support hai!)</i>")
+        elif data == "pm_master_url":
+            u["step"] = "pm_master_url"; save_db()
+            await send_msg(token, cid, "🔗 <b>Naya Claim Link bhejein (Channel link ya Game link):</b>\nExample: <code>https://t.me/+xxxx</code>")
         elif data == "pm_claim_txt":
             u["step"] = "pm_claim_txt"; save_db()
             await send_msg(token, cid, "🎯 <b>Claim Button ka naya naam bhejein:</b>\nExample: <code>🎁 Claim code</code>")
@@ -937,4 +956,5 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
 
